@@ -46,7 +46,7 @@
 .exp-lado-a-lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .5rem; }
 .exp-cuadro { display: grid; gap: .25rem; font-size: .75rem; color: var(--ui-texto-secundario); }
 .exp-cuadro canvas, .exp-cuadro .exp-yt { width: 100%; aspect-ratio: 16 / 9; background: var(--dib-tinta); border-radius: .375rem; overflow: hidden; position: relative; }
-.exp-cuadro .exp-yt > div, .exp-cuadro .exp-yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.exp-cuadro .exp-yt { pointer-events: none; }
 .exp-desfase { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .exp-desfase strong { font-variant-numeric: tabular-nums; min-width: 7rem; }
 .exp-barra { height: .75rem; border-radius: 999px; background: var(--ui-superficie-alternativa); overflow: hidden; }

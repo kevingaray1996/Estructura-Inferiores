@@ -5,8 +5,10 @@ import { formatearTiempo } from '../../utils/analisis/formato'
 import { desfaseGuardado, guardarDesfase, moverDesfase, nombreArchivo, planExportacion, textoRestante } from '../../utils/analisis/exportar/plan'
 import { abrirArchivo, cuadroDelArchivo, exportarMp4, soporteExportar } from '../../utils/analisis/exportar/exportarMp4'
 import { ESCUDO_URL, NOMBRE_CLUB_COMPLETO } from '../../config/club'
+import './dibujo/dibujo.css'
 import './compartir.css'
 
+const pesoArchivo = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2).replace('.', ',')} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`)
 const textoDesfase = (d) => `${d > 0 ? '+' : ''}${String(d.toFixed(1)).replace('.', ',')} s`
 
 // «Exportar MP4» (etapa 6, docs/analisis-etapa6.md §Parte A). Solo coordinación y en la compu (lo decide quien la
@@ -31,7 +33,21 @@ export default function ExportarMp4({ titulo, clips, dibujos = null, onCerrar })
     }
     return [...m.values()]
   }, [clips])
-  const plan = useMemo(() => planExportacion(clips, { placa: opciones.placa, dibujos: opciones.dibujos }), [clips, opciones.placa, opciones.dibujos])
+  // Dibujos de cada clip (los que van con dibujos en la playlist), leídos al abrir: así la duración ya cuenta las pausas
+  // y la cámara lenta.
+  const [clipsConDibujos, setClipsConDibujos] = useState(null)
+  useEffect(() => {
+    let vigente = true
+    Promise.all(clips.map(async (c, i) => {
+      let dibujo = null
+      if (c.conDibujos !== false && dibujos?.tiene?.(c.eventoId, c.espejo)) {
+        try { dibujo = (await dibujos.cargar(c.eventoId, c.espejo))?.dibujo || null } catch { dibujo = null }
+      }
+      return { partidoId: c.partidoId, inicio: Number(c.inicio), fin: Number(c.fin), dibujo, rotulo: rotuloClip({ indice: i, total: clips.length, etiqueta: c.etiqueta, partido: c.partido, minuto: c.minuto }) }
+    })).then((lista) => { if (vigente) setClipsConDibujos(lista) })
+    return () => { vigente = false }
+  }, [clips, dibujos])
+  const plan = useMemo(() => planExportacion(clipsConDibujos || clips, { placa: opciones.placa, dibujos: opciones.dibujos }), [clipsConDibujos, clips, opciones.placa, opciones.dibujos])
 
   useEffect(() => { let v = true; soporteExportar(opciones.alto).then((s) => { if (v) setSoporte(s) }); return () => { v = false } }, [opciones.alto])
   useEffect(() => () => { controlRef.current?.abort(); if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
@@ -72,14 +88,7 @@ export default function ExportarMp4({ titulo, clips, dibujos = null, onCerrar })
     controlRef.current = control
     setEstado({ tipo: 'exportando', hechos: 0, total: plan.total, restante: null, fase: 'preparando' })
     try {
-      // Dibujos de cada clip (los que van con dibujos en la playlist).
-      const conDibujos = await Promise.all(clips.map(async (c, i) => {
-        let dibujo = null
-        if (opciones.dibujos && c.conDibujos !== false && dibujos?.tiene?.(c.eventoId, c.espejo)) {
-          dibujo = (await dibujos.cargar(c.eventoId, c.espejo))?.dibujo || null
-        }
-        return { partidoId: c.partidoId, inicio: Number(c.inicio), fin: Number(c.fin), dibujo, rotulo: rotuloClip({ indice: i, total: clips.length, etiqueta: c.etiqueta, partido: c.partido, minuto: c.minuto }) }
-      }))
+      const conDibujos = clipsConDibujos.map((c) => (opciones.dibujos ? c : { ...c, dibujo: null }))
       const mapa = new Map(partidos.map((p) => [p.id, { archivo: archivos.get(p.id).archivo, desfase: archivos.get(p.id).desfase || 0 }]))
       const r = await exportarMp4({
         clips: conDibujos, archivos: mapa, destino, senal: control.signal,
@@ -161,7 +170,7 @@ export default function ExportarMp4({ titulo, clips, dibujos = null, onCerrar })
           {estado.aviso && <p className="cmp-ayuda" role="status">{estado.aviso}</p>}
           {estado.tipo === 'error' && <p className="cmp-error" role="alert">{estado.texto}</p>}
           <div className="cmp-botones">
-            <button type="button" className="pls-principal" disabled={!soporte?.ok || !todosListos} onClick={exportar}>Exportar MP4</button>
+            <button type="button" className="pls-principal" disabled={!soporte?.ok || !todosListos || !clipsConDibujos} onClick={exportar}>Exportar MP4</button>
             <button type="button" className="et-boton" onClick={onCerrar}>Cancelar</button>
           </div>
           {!todosListos && <p className="cmp-ayuda">Elegí el archivo de cada partido y tocá «Coinciden» cuando el cuadro del archivo y el de YouTube sean el mismo.</p>}
@@ -177,9 +186,12 @@ function Partido({ partido, estado = {}, onArchivo, onDesfase, onListo }) {
   const canvasRef = useRef(null)
   const ytRef = useRef(null)
   const playerRef = useRef(null)
+  const pausadoRef = useRef(false)
+  const tRef = useRef(0)
   const [momento, setMomento] = useState(0)
   const t = partido.momentos[momento % partido.momentos.length] || 0
   const desfase = estado.desfase || 0
+  useEffect(() => { tRef.current = t })
   const abierto = estado.abierto
 
   // Cuadro del archivo en t + desfase.
@@ -194,12 +206,17 @@ function Partido({ partido, estado = {}, onArchivo, onDesfase, onListo }) {
     let vigente = true
     const destino = document.createElement('div')
     ytRef.current.appendChild(destino)
+    pausadoRef.current = false
     cargarYouTubeAPI().then((YT) => {
       if (!vigente) return
       playerRef.current = new YT.Player(destino, {
         width: '100%', height: '100%', videoId: partido.videoId,
         playerVars: { start: Math.floor(t), controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, origin: window.location.origin },
-        events: { onReady: (e) => { try { e.target.mute(); e.target.seekTo(t, true); e.target.pauseVideo() } catch { /* nada */ } } },
+        // YouTube no muestra la imagen hasta reproducir: arranca en silencio y se pausa en el primer cuadro (como el editor).
+        events: {
+          onReady: (e) => { try { e.target.mute(); e.target.seekTo(t, true); e.target.playVideo() } catch { /* nada */ } },
+          onStateChange: (e) => { if (e.data === YT.PlayerState.PLAYING && !pausadoRef.current) { pausadoRef.current = true; try { e.target.pauseVideo(); e.target.seekTo(tRef.current, true) } catch { /* nada */ } } },
+        },
       })
     }).catch(() => {})
     return () => { vigente = false; try { playerRef.current?.destroy?.() } catch { /* nada */ } playerRef.current = null; destino.remove() }
@@ -213,13 +230,13 @@ function Partido({ partido, estado = {}, onArchivo, onDesfase, onListo }) {
       <h3>{partido.nombre}{estado.listo ? ' · ✓ sincronizado' : ''}</h3>
       <input className="exp-archivo" type="file" accept="video/*,.mkv,.mov,.mp4" aria-label={`Archivo del partido ${partido.nombre}`}
         onChange={(e) => onArchivo(e.target.files?.[0])} />
-      {estado.archivo && <p className="cmp-ayuda">{estado.archivo.name} · {(estado.archivo.size / 1e9).toFixed(2).replace('.', ',')} GB</p>}
+      {estado.archivo && <p className="cmp-ayuda">{estado.archivo.name} · {pesoArchivo(estado.archivo.size)}</p>}
       {estado.error && <p className="cmp-error" role="alert">{estado.error}</p>}
       {estado.archivo && !abierto && !estado.error && <p className="cmp-ayuda" role="status">Leyendo el archivo…</p>}
       {abierto && <>
         <div className="exp-lado-a-lado">
           <div className="exp-cuadro"><span>Tu archivo</span><canvas ref={canvasRef} width={640} height={360} /></div>
-          <div className="exp-cuadro"><span>YouTube (el mismo momento)</span><div className="exp-yt" ref={ytRef} /></div>
+          <div className="exp-cuadro"><span>YouTube (el mismo momento)</span><div className="exp-yt"><div ref={ytRef} className="dib-zoom dib-sin-interfaz" /></div></div>
         </div>
         <div className="exp-desfase" role="group" aria-label="Correr el archivo">
           <strong>Desfase: {textoDesfase(desfase)}</strong>
