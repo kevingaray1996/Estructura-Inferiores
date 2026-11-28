@@ -161,6 +161,8 @@ test('Editor de dibujos: guías, ayuda de herramientas y modo seguimiento', asyn
 
     // Enter: termina y reproduce la Vista previa.
     await tecla('Enter'); await esperar()
+    // Con muchas pruebas a la vez, la vista previa puede tardar unas vueltas más en arrancar.
+    for (let i = 0; i < 100 && !boton('■ Detener vista previa'); i++) await esperar(30)
     assert.equal(cartel(), null, 'Sale del modo seguimiento')
     assert.ok(boton('■ Detener vista previa'), 'Arranca la vista previa')
     assert.equal(player.estado, 1)

@@ -58,6 +58,7 @@ function VerVideo({ id, onVolver }) {
   const zonaRef = useRef(null)
   const playerRef = useRef(null)
   const vistosRef = useRef(new Set())
+  const avanzadoRef = useRef(null)
   const [zoomRef, aplicarZoom] = useZoomContenedor()
   const clips = useMemo(() => (Array.isArray(video?.clips) ? video.clips : []), [video])
   const clip = clips[indice] || null
@@ -98,6 +99,7 @@ function VerVideo({ id, onVolver }) {
   useEffect(() => {
     if (!listo || !clip) return
     const p = playerRef.current
+    avanzadoRef.current = null
     try {
       if (p.getVideoData?.()?.video_id === clip.video_id) { p.seekTo(Number(clip.inicio), true); p.playVideo() }
       else p.loadVideoById({ videoId: clip.video_id, startSeconds: Number(clip.inicio) })
@@ -118,7 +120,10 @@ function VerVideo({ id, onVolver }) {
         marcarClipVisto(id, clip.id)
       }
       if (t >= fin) {
-        if (indice < clips.length - 1) setIndice((i) => i + 1)
+        // Se avanza una sola vez por clip (el reloj puede volver a pasar antes de que cambie el clip).
+        if (indice < clips.length - 1) {
+          if (avanzadoRef.current !== clip.id) { avanzadoRef.current = clip.id; setIndice((i) => Math.min(i + 1, clips.length - 1)) }
+        }
         else { try { playerRef.current.pauseVideo(); playerRef.current.seekTo(fin, true) } catch { /* nada */ } }
       }
     }, 500)
