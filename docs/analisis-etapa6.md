@@ -134,3 +134,62 @@ cumplen **todo** esto: son de ella, no vencieron y no se cerraron.
   - El celular recibe el código del video de YouTube (lo necesita para reproducirlo). Alguien que sepa podría buscar
     el partido completo con ese código.
   - Conviene que los partidos estén en YouTube como **no listados**.
+
+## Estado (pausa del 28/11/2026)
+
+### Hecho (en la rama `analisis-exportar-compartir`, sin pasar a main)
+
+- Este diseño.
+- **SQL completo, probado en PGlite:** `supabase/migrations/20261128120000_compartir_playlists.sql`, más la reversión
+  (`supabase/rollback/…`) y la verificación (`supabase/verification/20261128_compartir_playlists.sql`). Test:
+  `tests/compartirPlaylists.postgres.mjs` (6 de 6). Cubre:
+  - la jugadora no lee ninguna tabla de Análisis;
+  - solo recibe lo suyo y vigente;
+  - al vencer o cerrarse deja de recibirlo;
+  - las notas solo llegan si se activaron;
+  - el seguimiento;
+  - el aviso push;
+  - el recordatorio.
+  - **Todavía no se corrió en Supabase.**
+- **mediabunny 1.66.0** agregada a `package.json` (versión fija).
+- **Exportar MP4, lógica pura:** `src/utils/analisis/exportar/plan.js` (plan de cuadros con pausas, cámara lenta, placa
+  y tramos de sonido; desfase guardado en el navegador; nombre del archivo). Test: `tests/exportarPlan.test.mjs`
+  (5 de 5).
+- **Exportar MP4, motor del navegador (escrito, SIN probar):** `src/utils/analisis/exportar/exportarMp4.js` (abre el
+  archivo por partes, cuadro del archivo para sincronizar, arma cada cuadro con zoom, dibujos, subtítulo, rótulo y
+  escudo, H.264, sonido opcional, progreso y cancelar).
+
+### Falta
+
+1. **Pantalla de exportar** (componente nuevo, por ejemplo `src/components/analisis/ExportarMp4.jsx`):
+   - botón «Exportar MP4» en la playlist (`PlaylistsSection` / `ReproductorPlaylist`) y en el clip suelto; solo
+     coordinación (`esAdmin`) y en la compu (`tieneMouse`);
+   - un selector de archivo por partido;
+   - cuadro de sincronización lado a lado (`cuadroDelArchivo` a la izquierda, YouTube pausado en el mismo segundo a la
+     derecha; ±1 s y ±0,1 s; `guardarDesfase`);
+   - opciones (dibujos, rótulos, placa, escudo, 720p/1080p, sonido) y `showSaveFilePicker`;
+   - barra de progreso con tiempo estimado (`textoRestante`) y Cancelar (`AbortController`);
+   - aviso de `soporteExportar()`.
+   - Los clips se arman con `prepararParaReproducir`, más el dibujo de cada clip (`useDibujos.cargar`) y su rótulo.
+2. **Probar `exportarMp4.js` en Chrome o Edge reales** con un video corto, con pausas y cámara lenta. Revisar:
+   - que `samplesAtTimestamps` devuelva bien los cuadros repetidos de las pausas;
+   - que la capa SVG pase a imagen sin «ensuciar» el canvas (canvas tainted);
+   - que el escudo cargue con CORS.
+3. **Compartir (pantalla del cuerpo técnico):**
+   - botón «Compartir con jugadoras» en la playlist (solo coordinación), con jugadoras sueltas, grupos por posición
+     (`puestoPlantel` de `src/components/plantel/posicionesPlantel.js`) o todo el plantel; vencimiento de 3/7/14/30
+     días o una fecha (fin del día de Argentina); mensaje; «Mostrar notas a las jugadoras»; recordatorio;
+   - llama a `analisis_compartir_playlist` con los clips de `prepararParaReproducir` (`id` = id del clip de la playlist,
+     `video_id`, `inicio`, `fin`, `etiqueta`, `partido`, `minuto`);
+   - panel de seguimiento con `analisis_seguimiento_playlist` y botón para cerrar.
+4. **Portal de la jugadora:**
+   - sección «Videos» en `src/jugadora/` (`portal_videos`; «Disponible hasta el viernes 5»);
+   - reproductor para celular (`portal_video`): capa que tapa YouTube, sin enlaces, marca de agua «Visto por: …» que
+     cambia de lugar cada 7 s, dibujos, pausas, subtítulos y cámara lenta reusando `CapaReproduccion`;
+   - `portal_video_visto` al ver cada clip;
+   - una tarjeta en Inicio, porque el aviso push abre `/jugadora/?seccion=inicio`.
+5. Tests de interacción de lo anterior, la tanda de Análisis, el build y la memoria del proyecto.
+
+### Por dónde seguir
+
+Primero el punto 2 (probar el motor en un navegador real: es lo más incierto). Después el 1, el 3 y el 4.
