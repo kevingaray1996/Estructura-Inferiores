@@ -48,7 +48,8 @@ export function textoVence(vence, ahora = new Date()) {
   const dia = fechaArgentina(f), hoy = fechaArgentina(ahora)
   if (dia === hoy) return 'Disponible hasta hoy a la noche'
   if (dia === sumarDias(hoy, 1)) return 'Disponible hasta mañana'
-  const lejos = dia > sumarDias(hoy, 6)
+  // Hasta dos semanas alcanza con el día de la semana y el número («viernes 5»); más lejos, con el mes.
+  const lejos = dia > sumarDias(hoy, 13)
   return `Disponible hasta el ${diaSemana.format(f)} ${lejos ? fechaCorta.format(f) : diaMes.format(f)}`
 }
 

@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 
 const { JSDOM } = await import(pathToFileURL(process.env.PIZARRA_DOM_PATH || join(tmpdir(), 'comunicaciones-pizarra-dom/node_modules/jsdom/lib/api.js')).href)
 
-export async function montarComponente({ ancho = 1600, alto = 900, antes = null } = {}) {
+// supabase: objeto simulado que reemplaza a src/supabaseClient (lo leen los componentes como `supabase`).
+export async function montarComponente({ ancho = 1600, alto = 900, antes = null, supabase = null } = {}) {
+  if (supabase) globalThis.__supabaseSimulado = supabase
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid', pretendToBeVisual: true })
   const w = dom.window
   const previos = new Map()
@@ -19,7 +21,12 @@ export async function montarComponente({ ancho = 1600, alto = 900, antes = null 
   const { act, createElement: h } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { crearServidorVitePrueba } = await import('./servidorVite.mjs')
-  const vite = await crearServidorVitePrueba({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  const plugins = supabase ? [{
+    name: 'supabase-simulado', enforce: 'pre',
+    resolveId(s) { if (s.endsWith('/supabaseClient')) return '\0supabase-simulado' },
+    load(id) { if (id === '\0supabase-simulado') return 'export const supabase = globalThis.__supabaseSimulado;' },
+  }] : []
+  const vite = await crearServidorVitePrueba({ server: { middlewareMode: true, hmr: false }, appType: 'custom', plugins })
   const root = createRoot(document.getElementById('root'))
   const esperar = (ms = 30) => act(() => new Promise((r) => setTimeout(r, ms)))
   const boton = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === texto || b.getAttribute('aria-label') === texto)
@@ -38,6 +45,7 @@ export async function montarComponente({ ancho = 1600, alto = 900, antes = null 
       await act(async () => { root.unmount() })
       await vite.close()
       for (const [n, d] of previos) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n] }
+      delete globalThis.__supabaseSimulado
       dom.window.close()
     },
   }
