@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prueba: exportar a MP4</title>
+  <link rel="stylesheet" href="/src/index.css" />
+  <style>
+    body { padding: 1rem; font-family: system-ui, sans-serif; background: var(--ui-fondo-pagina, #111); color: var(--ui-texto, #fff); }
+    pre { white-space: pre-wrap; }
+    #resultado[data-estado='ok'] { color: var(--ui-exito, #3ecf6e); }
+    #resultado[data-estado='error'] { color: var(--ui-peligro, #ef4a4a); }
+  </style>
+</head>
+<body>
+  <!-- Prueba de la exportación a MP4 en un navegador real (etapa 6). No es parte de la app ni del build.
+       Uso: npx vite → abrir http://localhost:5173/tests/navegador/exportarMp4.html en Chrome o Edge. -->
+  <h1>Prueba: exportar a MP4</h1>
+  <p>Genera un video corto donde cada cuadro lleva su número en franjas, lo exporta con una pausa, cámara lenta,
+    dibujos y subtítulo, y revisa cuadro por cuadro el MP4 que sale.</p>
+  <p id="resultado" data-estado="corriendo">Corriendo…</p>
+  <pre id="detalle"></pre>
+  <script type="module" src="./exportarMp4.prueba.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ import { FPS, planExportacion, tiempoRestante } from './plan'
 
 export const MENSAJE_NAVEGADOR = 'Para exportar a MP4 usá Chrome o Edge actualizados en la compu.'
 export const ALTOS = Object.freeze({ 720: [1280, 720], 1080: [1920, 1080] })
+const MARGEN_MUESTRA = 0.0005
 
 // ¿Este navegador puede exportar? { ok, motivo, guardarDirecto (elige dónde guardar y escribe en el disco) }.
 export async function soporteExportar(alto = 1080) {
@@ -154,6 +155,7 @@ export async function exportarMp4({ clips, archivos, opciones, destino = null, o
 
   const inicio = performance.now()
   let hechos = 0
+  let enUso = null // cuadro del archivo en uso (se libera si se cancela a mitad de un clip)
   const avisar = (fase) => onProgreso({ hechos, total: plan.total, fase, restante: tiempoRestante(hechos, plan.total, (performance.now() - inicio) / 1000) })
   const cancelado = () => senal?.aborted
   const agregar = async () => {
@@ -187,7 +189,9 @@ export async function exportarMp4({ clips, archivos, opciones, destino = null, o
       // Un pedido por instante distinto (las pausas repiten el mismo cuadro).
       const instantes = []
       for (const q of cuadros) if (!instantes.length || instantes[instantes.length - 1] !== q.t) instantes.push(q.t)
-      const muestras = sink.samplesAtTimestamps(instantes.map((t) => Math.max(0, t + a.desfase)))
+      // Medio milisegundo de margen: el plan redondea a 6 decimales (1,033333) y el cuadro del archivo está en
+      // 1,0333333…; sin margen el decodificador daría el cuadro anterior.
+      const muestras = sink.samplesAtTimestamps(instantes.map((t) => Math.max(0, t + a.desfase + MARGEN_MUESTRA)))
       let actual = null, instante = null
       for (const q of cuadros) {
         if (cancelado()) throw new DOMException('Cancelado', 'AbortError')
@@ -195,6 +199,7 @@ export async function exportarMp4({ clips, archivos, opciones, destino = null, o
           const r = await muestras.next()
           if (actual && r.value !== actual) actual.close()
           actual = r.done ? actual : r.value
+          enUso = actual
           instante = q.t
         }
         const escena = opciones.dibujos && clip.dibujo ? escenaEn(clip.dibujo, q.t, { pausa: q.pausa }) : null
@@ -221,6 +226,7 @@ export async function exportarMp4({ clips, archivos, opciones, destino = null, o
         await agregar()
       }
       if (actual) actual.close()
+      enUso = null
       await muestras.return?.()
       // Sonido de este clip: solo los tramos a velocidad normal, corridos al momento del MP4 donde van (en las pausas
       // y la cámara lenta queda en silencio). Se agrega clip por clip, intercalado con el video.
@@ -243,6 +249,7 @@ export async function exportarMp4({ clips, archivos, opciones, destino = null, o
     if (destino) return { blob: null, duracion: plan.duracion }
     return { blob: new Blob([target.buffer], { type: 'video/mp4' }), duracion: plan.duracion }
   } catch (e) {
+    try { enUso?.close() } catch { /* Ya liberado. */ }
     try { await output.cancel() } catch { /* Ya cerrado. */ }
     try { await escritor?.abort?.() } catch { /* nada */ }
     for (const a of abiertos.values()) a.input.dispose?.()
