@@ -135,61 +135,37 @@ cumplen **todo** esto: son de ella, no vencieron y no se cerraron.
     el partido completo con ese código.
   - Conviene que los partidos estén en YouTube como **no listados**.
 
-## Estado (pausa del 28/11/2026)
+## Estado (28/11/2026: etapa terminada en la rama, sin pasar a main)
 
-### Hecho (en la rama `analisis-exportar-compartir`, sin pasar a main)
+### Hecho
 
-- Este diseño.
-- **SQL completo, probado en PGlite:** `supabase/migrations/20261128120000_compartir_playlists.sql`, más la reversión
-  (`supabase/rollback/…`) y la verificación (`supabase/verification/20261128_compartir_playlists.sql`). Test:
-  `tests/compartirPlaylists.postgres.mjs` (6 de 6). Cubre:
-  - la jugadora no lee ninguna tabla de Análisis;
-  - solo recibe lo suyo y vigente;
-  - al vencer o cerrarse deja de recibirlo;
-  - las notas solo llegan si se activaron;
-  - el seguimiento;
-  - el aviso push;
-  - el recordatorio.
-  - **Todavía no se corrió en Supabase.**
-- **mediabunny 1.66.0** agregada a `package.json` (versión fija).
-- **Exportar MP4, lógica pura:** `src/utils/analisis/exportar/plan.js` (plan de cuadros con pausas, cámara lenta, placa
-  y tramos de sonido; desfase guardado en el navegador; nombre del archivo). Test: `tests/exportarPlan.test.mjs`
-  (5 de 5).
-- **Exportar MP4, motor del navegador (escrito, SIN probar):** `src/utils/analisis/exportar/exportarMp4.js` (abre el
-  archivo por partes, cuadro del archivo para sincronizar, arma cada cuadro con zoom, dibujos, subtítulo, rótulo y
-  escudo, H.264, sonido opcional, progreso y cancelar).
+- **SQL** `20261128120000_compartir_playlists`, con reversión y verificación, probado en PGlite
+  (`tests/compartirPlaylists.postgres.mjs`). Lo corre el usuario en Supabase.
+- **Exportar MP4:**
+  - plan de cuadros (`exportar/plan.js`) y motor en el navegador (`exportar/exportarMp4.js`, mediabunny 1.66.0);
+  - pantalla `ExportarMp4.jsx`: archivo por partido, sincronización lado a lado con ±1 s / ±0,1 s y el desfase
+    guardado en la compu, opciones, progreso con tiempo estimado y Cancelar;
+  - botones en la playlist, en el clip elegido de la línea de tiempo y en la tarjeta de cada acción (solo
+    coordinación en la compu).
+- **Prueba en Chrome real** (`tests/navegador/`):
+  - `exportarMp4.html`: video sintético con el número de cada cuadro; el MP4 sale cuadro por cuadro exacto (135 de 135)
+    con pausa, cámara lenta y desfase, más placa, rótulo, escudo y Cancelar;
+  - `exportarPantalla.html`: la pantalla completa, de elegir el archivo a descargar el MP4.
+- **Compartir:**
+  - `CompartirPlaylist.jsx`: jugadoras sueltas, grupos por posición o todo el plantel; 3/7/14/30 días o una fecha;
+    mensaje; notas (apagadas por defecto); recordatorio;
+  - `SeguimientoPlaylist.jsx` («Jugadoras»): quién la vio, cuánto y cuándo; cerrarla antes de tiempo.
+- **Portal:** pestaña «Videos» (`src/jugadora/VideosJugadora.jsx`) y una tarjeta en Inicio (el aviso push abre
+  Inicio).
+  - Reproductor sin enlaces ni descarga, con una capa encima de YouTube, la interfaz recortada y controles propios.
+  - Dibujos, pausas, subtítulos, cámara lenta y zoom (`CapaReproduccion`).
+  - Marca de agua «Visto por: …» que cambia de lugar cada 7 s.
+  - Anota cada clip visto.
+- **Tests:** `exportarPlan.test.mjs`, `compartir.test.mjs`, `compartirPantallas.interaccion.mjs` y
+  `compartirPlaylists.postgres.mjs`.
 
-### Falta
+### Pendiente o a mirar después
 
-1. **Pantalla de exportar** (componente nuevo, por ejemplo `src/components/analisis/ExportarMp4.jsx`):
-   - botón «Exportar MP4» en la playlist (`PlaylistsSection` / `ReproductorPlaylist`) y en el clip suelto; solo
-     coordinación (`esAdmin`) y en la compu (`tieneMouse`);
-   - un selector de archivo por partido;
-   - cuadro de sincronización lado a lado (`cuadroDelArchivo` a la izquierda, YouTube pausado en el mismo segundo a la
-     derecha; ±1 s y ±0,1 s; `guardarDesfase`);
-   - opciones (dibujos, rótulos, placa, escudo, 720p/1080p, sonido) y `showSaveFilePicker`;
-   - barra de progreso con tiempo estimado (`textoRestante`) y Cancelar (`AbortController`);
-   - aviso de `soporteExportar()`.
-   - Los clips se arman con `prepararParaReproducir`, más el dibujo de cada clip (`useDibujos.cargar`) y su rótulo.
-2. **Probar `exportarMp4.js` en Chrome o Edge reales** con un video corto, con pausas y cámara lenta. Revisar:
-   - que `samplesAtTimestamps` devuelva bien los cuadros repetidos de las pausas;
-   - que la capa SVG pase a imagen sin «ensuciar» el canvas (canvas tainted);
-   - que el escudo cargue con CORS.
-3. **Compartir (pantalla del cuerpo técnico):**
-   - botón «Compartir con jugadoras» en la playlist (solo coordinación), con jugadoras sueltas, grupos por posición
-     (`puestoPlantel` de `src/components/plantel/posicionesPlantel.js`) o todo el plantel; vencimiento de 3/7/14/30
-     días o una fecha (fin del día de Argentina); mensaje; «Mostrar notas a las jugadoras»; recordatorio;
-   - llama a `analisis_compartir_playlist` con los clips de `prepararParaReproducir` (`id` = id del clip de la playlist,
-     `video_id`, `inicio`, `fin`, `etiqueta`, `partido`, `minuto`);
-   - panel de seguimiento con `analisis_seguimiento_playlist` y botón para cerrar.
-4. **Portal de la jugadora:**
-   - sección «Videos» en `src/jugadora/` (`portal_videos`; «Disponible hasta el viernes 5»);
-   - reproductor para celular (`portal_video`): capa que tapa YouTube, sin enlaces, marca de agua «Visto por: …» que
-     cambia de lugar cada 7 s, dibujos, pausas, subtítulos y cámara lenta reusando `CapaReproduccion`;
-   - `portal_video_visto` al ver cada clip;
-   - una tarjeta en Inicio, porque el aviso push abre `/jugadora/?seccion=inicio`.
-5. Tests de interacción de lo anterior, la tanda de Análisis, el build y la memoria del proyecto.
-
-### Por dónde seguir
-
-Primero el punto 2 (probar el motor en un navegador real: es lo más incierto). Después el 1, el 3 y el 4.
+- Probarlo con un partido real de 2 a 4 GB. La prueba automática usa videos cortos generados en el navegador.
+- En el reproductor de la jugadora queda visible el botón grande de «play» que YouTube muestra en pausa. Está tapado
+  por la capa (no se puede tocar), pero se ve. Es propio de YouTube y no se puede sacar.
