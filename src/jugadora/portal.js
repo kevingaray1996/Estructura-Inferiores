@@ -8,6 +8,8 @@ async function llamar(nombre, args) {
     const { data, error } = await supabase.rpc(nombre, args)
     // Solo se muestran los mensajes propios de las funciones (RAISE, código P0001), que ya están en castellano. Los
     // demás errores técnicos quedan sin mensaje y la pantalla usa su texto de «revisá la conexión».
+    // P0002: el video ya no está disponible (venció o se cerró): se muestra el mensaje de la base.
+    if (error?.code === 'P0002') return { data: null, error: { code: 'no_disponible', mensaje: error.message || 'Este video ya no está disponible.' } }
     if (error) return { data: null, error: { code: error.code === '42501' ? 'cuenta_inactiva' : 'error', mensaje: error.code === 'P0001' ? error.message : '' } }
     return { data, error: null }
   } catch {
@@ -50,6 +52,11 @@ export function avisosSuscribir({ endpoint, p256dh, auth, dispositivo }) {
 }
 
 export const avisosDesuscribir = (endpoint) => llamar('portal_avisos_desuscribir', { p_endpoint: endpoint })
+
+// Videos del cuerpo técnico (etapa 6): solo los asignados a ella y vigentes; la base deja de darlos al vencer.
+export const misVideos = () => llamar('portal_videos')
+export const abrirVideo = (id) => llamar('portal_video', { p_id: id })
+export const marcarClipVisto = (id, clip) => llamar('portal_video_visto', { p_id: id, p_clip: clip })
 
 export function avisosPreferencias({ wellness, rpe, entrenamiento, convocatoria, mensajes }) {
   return llamar('portal_avisos_preferencias', {

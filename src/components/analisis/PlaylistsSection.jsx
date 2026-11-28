@@ -14,6 +14,8 @@ import './playlists.css'
 export default function PlaylistsSection({
   api, equipos, analisis, acciones, catalogo, jugadoras, categoriaPorDefecto, puedeEditar, marcasPorPartido, onReproducir,
   dibujos = null, onDibujar = null,
+  // Etapa 6: exportar a MP4 (coordinación en la compu), compartir con jugadoras (coordinación) y ver quién la vio.
+  onExportar = null, onCompartir = null, onSeguimiento = null,
 }) {
   const [vista, setVista] = useState({ tipo: 'lista' })
   const [categorias, setCategorias] = useState([])
@@ -116,6 +118,9 @@ export default function PlaylistsSection({
                     <div className="pls-botones">
                       <button type="button" className="pls-principal" disabled={!clips.length} onClick={() => onReproducir({ titulo: p.nombre, clips })}>▶ Reproducir</button>
                       {puedeEditar && <button type="button" className="et-boton" onClick={() => { setAviso(''); setVista({ tipo: 'editar', id: p.id }) }}>Editar</button>}
+                      {onExportar && <button type="button" className="et-boton" disabled={!clips.length} onClick={() => onExportar({ titulo: p.nombre, clips })}>Exportar MP4</button>}
+                      {onCompartir && <button type="button" className="et-boton" disabled={!clips.length} onClick={() => onCompartir(p, clips)}>Compartir con jugadoras</button>}
+                      {onSeguimiento && <button type="button" className="et-boton" onClick={() => onSeguimiento(p)}>Jugadoras</button>}
                       {puedeEditar && (
                         <button type="button" className="et-boton pls-peligro" onClick={async () => {
                           if (!window.confirm(`¿Borrar la playlist «${p.nombre}»? Las acciones de los partidos no se tocan.`)) return

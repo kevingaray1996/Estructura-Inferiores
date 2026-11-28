@@ -4,7 +4,7 @@ import './colectiva.css'
 
 // Momento colectivo elegido en la línea de tiempo: qué eventos individuales caen adentro y acciones rápidas.
 // onDibujar (etapa 4): abre la ventana de dibujo del clip (solo coordinación en la compu). conDibujos: ya tiene dibujos.
-export default function ClipSeleccionado({ momento, individuales, etiquetaDe, dorsalDe, minutoDe, equipo, puedeBorrar, onReproducir, onBorrar, onCerrar, onAgregarAPlaylist = null, onDibujar = null, conDibujos = false }) {
+export default function ClipSeleccionado({ momento, individuales, etiquetaDe, dorsalDe, minutoDe, equipo, puedeBorrar, onReproducir, onBorrar, onCerrar, onAgregarAPlaylist = null, onDibujar = null, conDibujos = false, onExportar = null }) {
   if (!momento) return null
   const adentro = eventosEnClip(momento, individuales)
   const fin = Number(momento.segundo_fin ?? momento.segundo)
@@ -29,6 +29,9 @@ export default function ClipSeleccionado({ momento, individuales, etiquetaDe, do
         )}
         {onDibujar && !momento._cola && (
           <button type="button" className="et-boton" onClick={() => onDibujar(momento)}>✎ Dibujar</button>
+        )}
+        {onExportar && !momento._cola && (
+          <button type="button" className="et-boton" onClick={() => onExportar(momento)}>Exportar MP4</button>
         )}
         {puedeBorrar && !momento._cola && !momento.origen && (
           <button type="button" className="et-boton" onClick={() => onBorrar(momento)}>Borrar</button>

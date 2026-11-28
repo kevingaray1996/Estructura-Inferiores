@@ -263,6 +263,10 @@ function CanchaInteractiva({ eventos = [], coordenadas, direccion = null, intera
 
 // Ventana de dibujo (etapa 4): su código se baja recién cuando se abre, para que Análisis no pese más.
 const EditorDibujo = lazy(() => import('./analisis/dibujo/EditorDibujo'))
+// Etapa 6: exportar a MP4 (carga mediabunny recién al abrirla), compartir con jugadoras y seguimiento.
+const ExportarMp4 = lazy(() => import('./analisis/ExportarMp4'))
+const CompartirPlaylist = lazy(() => import('./analisis/CompartirPlaylist'))
+const SeguimientoPlaylist = lazy(() => import('./analisis/SeguimientoPlaylist'))
 
 // modoConsulta: cuerpo técnico (y coordinación sin permiso de edición). Ve video, Playlist, mapa, estadísticas e
 // informe; no ve la botonera ni nada que guarde. La base (RLS) igual rechaza cualquier escritura.
@@ -1162,6 +1166,14 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
     })
   }, [partidosPorId, equiposApi.equipos, catalogo, marcasPorPartido])
   // Números de Estadísticas (filas de acciones) → clips → playlist temporal.
+  // Etapa 6: ventanas de exportar, compartir y seguimiento (los clips van preparados como para el reproductor).
+  const [exportacion, setExportacion] = useState(null) // { titulo, clips }
+  const [compartiendo, setCompartiendo] = useState(null) // { playlist, clips }
+  const [seguimiento, setSeguimiento] = useState(null) // playlist
+  const prepararClips = useCallback((clips) => prepararParaReproducir(clips, { analisisPorId: partidosPorId, equipos: equiposApi.equipos, etiqueta: (t) => etiquetaDe(catalogo, t), marcasPorPartido }),
+    [partidosPorId, equiposApi.equipos, catalogo, marcasPorPartido])
+  const abrirExportar = useCallback(({ titulo, clips }) => setExportacion({ titulo, clips: prepararClips(clips).filter((c) => c.videoId) }), [prepararClips])
+  const abrirCompartir = useCallback((playlist, clips) => setCompartiendo({ playlist, clips: prepararClips(clips) }), [prepararClips])
   const abrirEventos = useCallback((titulo, lista) => {
     const clips = (lista || []).map((e) => crearClip(e, {
       analisis: partidosPorId.get(e.partido_id), catalogo, equipos: equiposApi.equipos, marcas: marcasPorPartido.get(e.partido_id) || null,
@@ -2715,6 +2727,7 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
                     onCerrar={() => setMomentoElegidoId(null)}
                     onAgregarAPlaylist={puedeEditarPlaylists ? pedirAgregarAPlaylist : null}
                     onDibujar={puedeDibujar ? (m) => abrirDibujo(clipDeAccion(m)) : null}
+                    onExportar={puedeDibujar ? (m) => { const c = clipDeAccion(m); if (c) abrirExportar({ titulo: etiquetaDe(catalogo, c.tipo), clips: [c] }) } : null}
                     conDibujos={Boolean(momentoElegido && dibujosApi.tiene(momentoElegido.origenId || momentoElegido.id, Boolean(momentoElegido.origen)))}
                   />
                 </div>
@@ -3142,6 +3155,7 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
                     onDescartar={(id) => cola.descartar(id)}
                     onAgregarAPlaylist={puedeEditarPlaylists ? pedirAgregarAPlaylist : null}
                     onDibujar={puedeDibujar ? (ev) => abrirDibujo(clipDeAccion(ev)) : null}
+                    onExportar={puedeDibujar ? (ev) => { const c = clipDeAccion(ev); if (c) abrirExportar({ titulo: etiquetaDe(catalogo, c.tipo), clips: [c] }) } : null}
                     tieneDibujos={(id) => dibujosApi.tiene(id, false)}
                     antesDeLaLista={<>
                 {mostrarEdicionEvento && (
@@ -3664,7 +3678,8 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
             <PlaylistsSection api={playlistsApi} equipos={equiposApi.equipos} analisis={partidos} acciones={todasLasAcciones}
               catalogo={catalogo} jugadoras={jugadoras} categoriaPorDefecto={partidoActual?.categoria_id || CATEGORIA_ID}
               puedeEditar={puedeEditarPlaylists} marcasPorPartido={marcasPorPartido} onReproducir={abrirReproductor}
-              dibujos={dibujosApi} onDibujar={puedeDibujar ? abrirDibujo : null} />
+              dibujos={dibujosApi} onDibujar={puedeDibujar ? abrirDibujo : null}
+              onExportar={puedeDibujar ? abrirExportar : null} onCompartir={puedeEditarPlaylists ? abrirCompartir : null} onSeguimiento={setSeguimiento} />
           )}
 
           {seccion === 'mapa' && (
@@ -3765,6 +3780,14 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
           onGuardar={puedeEditarPlaylists ? (nombre) => playlistsApi.crear({
             nombre, categoriaId: partidoActual?.categoria_id || CATEGORIA_ID, filtro: null, clips: reproduccion.clips,
           }) : null} />
+      )}
+
+      {(exportacion || compartiendo || seguimiento) && (
+        <Suspense fallback={<div className="cmp-fondo" role="status">Abriendo…</div>}>
+          {exportacion && <ExportarMp4 titulo={exportacion.titulo} clips={exportacion.clips} dibujos={dibujosApi} onCerrar={() => setExportacion(null)} />}
+          {compartiendo && <CompartirPlaylist playlist={compartiendo.playlist} clips={compartiendo.clips} onCerrar={() => setCompartiendo(null)} />}
+          {seguimiento && <SeguimientoPlaylist playlist={seguimiento} puedeCerrar={puedeEditarPlaylists} onCerrar={() => setSeguimiento(null)} />}
+        </Suspense>
       )}
 
       {editorDibujo && (

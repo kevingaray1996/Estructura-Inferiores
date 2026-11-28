@@ -6,6 +6,7 @@ import InicioJugadora from './InicioJugadora'
 import WellnessJugadora from './WellnessJugadora'
 import MisNumeros from './MisNumeros'
 import AvisosJugadora from './AvisosJugadora'
+import VideosJugadora from './VideosJugadora'
 import { desactivarAvisos, sincronizarAvisos } from './avisosDispositivo'
 import Icono from './iconos'
 
@@ -13,6 +14,7 @@ const SECCIONES = [
   { id: 'inicio', etiqueta: 'Inicio' },
   { id: 'wellness', etiqueta: 'Wellness' },
   { id: 'numeros', etiqueta: 'Mis números' },
+  { id: 'videos', etiqueta: 'Videos' },
   { id: 'avisos', etiqueta: 'Avisos' },
 ]
 
@@ -23,7 +25,7 @@ function leerPedido() {
   if (!pedida) return null
   window.history.replaceState(null, '', window.location.pathname)
   if (pedida === 'rpe') return { seccion: 'wellness', vista: 'rpe' }
-  if (['inicio', 'wellness', 'numeros', 'avisos'].includes(pedida)) return { seccion: pedida, vista: 'bienestar' }
+  if (['inicio', 'wellness', 'numeros', 'videos', 'avisos'].includes(pedida)) return { seccion: pedida, vista: 'bienestar' }
   return null
 }
 
@@ -151,9 +153,10 @@ function AppJugadora() {
       </header>
 
       <main className="jg-contenido">
-        {seccion === 'inicio' && <InicioJugadora perfil={perfil} onIrAWellness={() => setSeccion('wellness')} />}
+        {seccion === 'inicio' && <InicioJugadora perfil={perfil} onIrAWellness={() => setSeccion('wellness')} onIrAVideos={() => setSeccion('videos')} />}
         {seccion === 'wellness' && <WellnessJugadora vistaInicial={vistaWellness} />}
         {seccion === 'numeros' && <MisNumeros />}
+        {seccion === 'videos' && <VideosJugadora />}
         {seccion === 'avisos' && <AvisosJugadora />}
       </main>
 
