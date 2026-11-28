@@ -13,7 +13,7 @@
     "@supabase/supabase-js": "^2.110.0",
     "@tailwindcss/vite": "^4.3.2",
     "jspdf": "^4.2.1",
-    "mediabunny": "1.65.0",
+    "mediabunny": "1.66.0",
     "pdfjs-dist": "6.5.438",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
