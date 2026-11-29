@@ -15,8 +15,9 @@ const W = 1456, H = 816, K = 842 / W
 const M = 54, DER = 1402
 
 // Colores (jsPDF necesita RGB). Amarillo y negro del club; rojo y verde solo para «a corregir» y el semáforo del promedio.
+// Negro y amarillo: los mismos del estilo único de los PDF (utils/pdf/estilo.js, docs/pdf-estilo.md).
 const C = {
-  negro: [17, 17, 17], blanco: [255, 255, 255], amarillo: [244, 196, 0], amarilloTexto: [201, 152, 0], amarilloFuerte: [224, 172, 0],
+  negro: [11, 11, 10], blanco: [255, 255, 255], amarillo: [244, 196, 0], amarilloTexto: [201, 152, 0], amarilloFuerte: [224, 172, 0],
   rojo: [214, 58, 58], rojoSuave: [236, 172, 175], verde: [30, 130, 60],
   texto: [20, 20, 20], gris: [105, 105, 105], grisClaro: [160, 160, 160], grisPista: [232, 232, 232], grisBarra: [212, 212, 212],
   fila: [248, 248, 248], linea: [228, 228, 228], lineaOscura: [55, 55, 55],
@@ -196,11 +197,19 @@ export async function generarInformePartidoPDF(entrada) {
     linea2: [fecha ? `${fecha.dia} ${fecha.corta}` : '', hora].filter(Boolean).join(' · '),
   }
 
+  // Pie del estilo único: quién lo hace, la fecha en que se generó y «Página n de 5» (la portada, sin número).
+  const hoy = new Date()
+  const generado = `Generado el ${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`
   const pie = (pagina) => {
-    L.fuente('BarlowCondensed', 'semibold', 11)
-    L.texto(`${NOMBRE_CLUB_COMPLETO.toUpperCase()} · VIDEOANÁLISIS`, M, 795, { color: pagina === 1 ? C.gris : C.grisClaro, espacio: 2.4 })
-    if (pagina === 1) L.texto(`ANALISTA: ${ANALISTA.toUpperCase()}`, DER, 795, { color: C.gris, espacio: 2.4, alinear: 'right' })
-    else L.texto(`${pagina} / 5`, DER, 795, { color: C.grisClaro, espacio: 2.4, alinear: 'right' })
+    const portada = pagina === 1
+    if (!portada) L.linea(M, 772, DER, 772, C.linea, 1.2)
+    L.fuente('Barlow', 'normal', 13.5)
+    L.texto(`${NOMBRE_CLUB_COMPLETO} · Videoanálisis · Analista: ${ANALISTA}`, M, 797, { color: portada ? C.grisClaro : C.gris })
+    if (portada) L.texto(generado, DER, 797, { color: C.grisClaro, alinear: 'right' })
+    else {
+      L.texto(generado, W / 2 + 70, 797, { color: C.gris, alinear: 'center' })
+      L.texto(`Página ${pagina} de 5`, DER, 797, { color: C.gris, alinear: 'right' })
+    }
   }
 
   const escudoRivalEn = (cx, cy, r, borde) => {
@@ -267,6 +276,10 @@ export async function generarInformePartidoPDF(entrada) {
 
   // ===== Página 1: portada =====
   L.rect(0, 0, W, H, C.negro)
+  // Franja amarilla en diagonal abajo, como en la portada de los demás PDF (debajo del contenido, sobre el pie).
+  doc.setFillColor(...C.amarillo)
+  doc.lines([[W, -64], [0, 30], [-W, 64]], 0, 742, [1, 1], 'F', true)
+  doc.lines([[W, -64], [0, 5], [-W, 64]], 0, 757, [1, 1], 'F', true)
   if (escudoClub) {
     L.opacidad(0.07)
     L.imagen(escudoClub, 925, 285, 640, 640)

@@ -1,6 +1,6 @@
 # PDF: estilo único y contenido
 
-Rama `pdf-estilo-nuevo`. Rediseño de todos los PDF de la app con un estilo moderno y común, y revisión de qué
+Rama `pdf-estilo-nuevo` (las 6 etapas hechas; falta pasar a `main`). Rediseño de todos los PDF de la app con un estilo moderno y común, y revisión de qué
 información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Barlow, con datos inventados
 (informe de wellness de 3 páginas y perfil de la jugadora de 3 páginas).
 
@@ -68,6 +68,7 @@ información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Ba
    en `src/utils/evaluaciones.js` (los mismos de la pantalla), PDF en `generarEvaluacionesPDF.js` (informe de una
    jugadora y resumen del plantel) y `generarInformeAutomaticoPDF.js` (la misma tabla de la pantalla, con totales).
    Tests `tests/pdfInformes.test.mjs`.
-5. Informe de partido: portada, encabezado y pie.
+5. Informe de partido: portada, encabezado y pie. **Hecha:** negro del club, franja amarilla en la portada y pie
+   con la fecha de generación y «Página n de 5». El resto sigue el boceto.
 
 Cada etapa en esta rama (o una nueva), con tests y control de que compile; a `main` solo con OK.
