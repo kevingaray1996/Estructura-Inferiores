@@ -410,7 +410,7 @@ test('Avisos: mientras se guarda un cambio, los interruptores quedan deshabilita
   } finally { await a.cerrar() }
 })
 
-test('Aviso tocado: ?seccion=rpe abre Wellness en la vista RPE y limpia la dirección; Salir desasocia el celular antes de cerrar', async () => {
+test('Aviso tocado: ?seccion=rpe abre Wellness en la vista RPE y limpia la dirección; Cerrar sesión desasocia el celular antes de cerrar', async () => {
   const f = crearCliente({ conSesion: true })
   let registro
   const a = await montar(f, { url: 'https://fixture.invalid/jugadora/?seccion=rpe', prepararDom: dom => { registro = navegadorConPush(dom, { permiso: 'granted', suscripta: true }) } })
@@ -418,9 +418,46 @@ test('Aviso tocado: ?seccion=rpe abre Wellness en la vista RPE y limpia la direc
     assert.equal(pestanaJugadora('Wellness').getAttribute('aria-current'), 'page')
     assert.equal(a.boton('Esfuerzo (RPE)').getAttribute('aria-pressed'), 'true')
     assert.equal(window.location.search, '')
-    await a.clic(a.boton('Salir'))
+    await a.clic(a.boton('Cerrar sesión'))
+    await a.clic([...document.querySelectorAll('[role="alertdialog"] button')].find(b => b.textContent.trim() === 'Cerrar sesión'))
     const orden = f.llamadas.map(l => l.nombre)
     assert.ok(orden.lastIndexOf('portal_avisos_desuscribir') < orden.indexOf('signOut'), 'desasocia antes de cerrar la sesión')
     assert.equal(registro.desuscripto, true)
+  } finally { await a.cerrar() }
+})
+
+test('Cerrar sesión pide confirmación: un toque sin querer no cierra; Cancelar, Escape o tocar afuera lo dejan como estaba', async () => {
+  const f = crearCliente({ conSesion: true })
+  const a = await montar(f)
+  try {
+    const dialogo = () => document.querySelector('[role="alertdialog"]')
+    const cerradas = () => f.llamadas.filter(l => l.nombre === 'signOut').length
+    assert.equal(a.boton('Salir'), undefined, 'Ya no hay un botón «Salir»')
+    const cabecera = a.boton('Cerrar sesión')
+    assert.ok(cabecera.closest('.jg-cabecera'), 'Está en la cabecera')
+    await a.clic(cabecera)
+    assert.ok(dialogo(), 'Aparece el cartel')
+    assert.equal(dialogo().getAttribute('aria-modal'), 'true')
+    assert.match(dialogo().textContent, /¿Cerrar sesión\?.*código nuevo por mail/)
+    assert.equal(document.activeElement.textContent.trim(), 'Cancelar', 'Cancelar queda elegido de entrada')
+    assert.equal(cerradas(), 0, 'Todavía no cerró')
+    await a.clic([...dialogo().querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancelar'))
+    assert.equal(dialogo(), null)
+    assert.equal(document.activeElement, a.boton('Cerrar sesión'), 'El foco vuelve al botón')
+    // Escape.
+    await a.clic(a.boton('Cerrar sesión'))
+    const { act } = await import('react')
+    await act(async () => { dialogo().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    assert.equal(dialogo(), null)
+    // Tocar afuera del cartel.
+    await a.clic(a.boton('Cerrar sesión'))
+    await a.clic(document.querySelector('.jg-velo'))
+    assert.equal(dialogo(), null)
+    assert.equal(cerradas(), 0, 'Nada de eso cerró la sesión')
+    // Confirmar sí cierra (solo este celular).
+    await a.clic(a.boton('Cerrar sesión'))
+    await a.clic([...dialogo().querySelectorAll('button')].find(b => b.textContent.trim() === 'Cerrar sesión'))
+    assert.equal(cerradas(), 1)
+    assert.deepEqual(f.llamadas.find(l => l.nombre === 'signOut').args, { scope: 'local' })
   } finally { await a.cerrar() }
 })

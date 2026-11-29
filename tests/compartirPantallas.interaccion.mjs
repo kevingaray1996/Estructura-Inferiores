@@ -178,6 +178,112 @@ test('Videos de la jugadora: si venció mientras la tenía abierta, avisa que ya
   }
 })
 
+// Pantalla completa de Videos: abre el video de 2 clips con el navegador preparado por `antes`.
+const VIDEO_DOS_CLIPS = {
+  id: 'a1', nombre: 'Salidas por abajo', mensaje: null, vence_en: '2099-12-04T23:59:59-03:00', marca: 'Martina G.',
+  clips: [{ id: 'c1', video_id: 'abcdefghijk', inicio: 10, fin: 18, rotulo: 'Salida' }, { id: 'c2', video_id: 'abcdefghijk', inicio: 30, fin: 36, rotulo: 'Pérdida' }],
+}
+async function abrirVideoJugadora(antes) {
+  const sb = supabaseFalso({ rpc: {
+    portal_videos: () => ({ data: [{ id: 'a1', nombre: 'Salidas por abajo', mensaje: null, vence_en: VIDEO_DOS_CLIPS.vence_en, clips: 2, vistos: 0 }], error: null }),
+    portal_video: () => ({ data: VIDEO_DOS_CLIPS, error: null }), portal_video_visto: () => ({ data: null, error: null }),
+  } })
+  const registro = {}
+  const m = await montarComponente({ supabase: sb, ancho: 390, alto: 844, antes: (w) => { youtubeFalso(w, registro); antes?.(w) } })
+  const Videos = (await m.cargar('/src/jugadora/VideosJugadora.jsx')).default
+  await m.render(m.h(Videos))
+  await m.esperar(60)
+  await m.clic(m.boton('Ver video'))
+  await m.esperar(80)
+  return { m, registro }
+}
+const recuadro = () => document.querySelector('.jg-video-pantalla')
+
+test('Pantalla completa en iPhone (sin pantalla completa de elementos): agranda el recuadro y los límites del clip siguen', async () => {
+  const { m, registro } = await abrirVideoJugadora((w) => { delete w.HTMLElement.prototype.requestFullscreen; delete w.Element.prototype.requestFullscreen })
+  try {
+    assert.equal(m.boton('Achicar'), undefined, 'Sin agrandar, no hay Achicar')
+    await m.clic(m.boton('Pantalla completa'))
+    assert.equal(recuadro().dataset.modo, 'simulada')
+    assert.equal(recuadro().getAttribute('role'), 'dialog')
+    assert.equal(document.body.style.overflow, 'hidden', 'La página de atrás no se mueve')
+    // Todo lo que protege el video va adentro del recuadro agrandado.
+    for (const sel of ['.jg-video-escudo', '.jg-video-marca', '.dib-zoom.dib-sin-interfaz', '.jg-video-controles']) {
+      assert.ok(recuadro().querySelector(sel), `${sel} dentro del recuadro`)
+    }
+    assert.equal(m.boton('Pantalla completa'), undefined)
+    assert.ok(m.boton('Achicar'))
+    assert.doesNotMatch(document.body.textContent, /\bSalir\b/, 'Nada dice «Salir»')
+    assert.equal(registro.opciones.playerVars.fs, 0, 'Nunca la pantalla completa de YouTube')
+    assert.match(document.querySelector('.jg-video-barra-rotulo').textContent, /^Clip 1\/2 · Salida$/)
+    // Al llegar al fin del clip pasa al siguiente sin salir de la pantalla completa.
+    registro.player.t = 18.1
+    await m.esperar(700)
+    assert.match(document.querySelector('.jg-video-barra-rotulo').textContent, /^Clip 2\/2 · Pérdida$/)
+    assert.equal(recuadro().dataset.modo, 'simulada')
+    // En el último clip, al llegar al fin se frena ahí: no sigue con el resto del partido.
+    registro.player.playVideo(); registro.player.t = 36.4
+    await m.esperar(700)
+    assert.equal(registro.player.estado, 2, 'En pausa')
+    assert.equal(registro.player.t, 36, 'Vuelve al fin del clip')
+    // Tocar Reproducir fuera del clip vuelve al inicio del clip.
+    await m.act(async () => { registro.opciones.events.onStateChange({ target: registro.player, data: 2 }) })
+    registro.player.t = 200
+    await m.clic(m.boton('Reproducir'))
+    assert.equal(registro.player.t, 30)
+    await m.clic(m.boton('Achicar'))
+    assert.equal(recuadro().dataset.modo, undefined)
+    assert.equal(document.body.style.overflow, '')
+    assert.ok(m.boton('Pantalla completa'))
+  } finally {
+    await m.cerrar()
+  }
+})
+
+test('Pantalla completa en Android: real sobre el recuadro, gira a horizontal y el botón Atrás la cierra', async () => {
+  const estado = { el: null, pedidos: [], salidas: 0, giro: [] }
+  const { m } = await abrirVideoJugadora((w) => {
+    Object.defineProperty(w.document, 'fullscreenElement', { configurable: true, get: () => estado.el })
+    w.HTMLElement.prototype.requestFullscreen = async function (opciones) { estado.el = this; estado.pedidos.push({ el: this, opciones }); w.document.dispatchEvent(new w.Event('fullscreenchange')) }
+    w.document.exitFullscreen = async () => { estado.salidas++; estado.el = null; w.document.dispatchEvent(new w.Event('fullscreenchange')) }
+    Object.defineProperty(w.screen, 'orientation', { configurable: true, value: { lock: async (o) => { estado.giro.push(o) }, unlock: () => estado.giro.push('libre') } })
+  })
+  try {
+    await m.clic(m.boton('Pantalla completa'))
+    assert.equal(recuadro().dataset.modo, 'real')
+    assert.equal(estado.pedidos[0].el, recuadro(), 'Se agranda el recuadro propio, no el video de YouTube')
+    assert.deepEqual(estado.giro, ['landscape'])
+    assert.ok(recuadro().querySelector('.jg-video-escudo') && recuadro().querySelector('.jg-video-marca'))
+    // Botón Atrás de Android: el navegador sale solo y la app vuelve a la vista normal.
+    await m.act(async () => { estado.el = null; m.w.document.dispatchEvent(new m.w.Event('fullscreenchange')) })
+    await m.esperar()
+    assert.equal(recuadro().dataset.modo, undefined)
+    // Achicar con el botón.
+    await m.clic(m.boton('Pantalla completa'))
+    assert.equal(recuadro().dataset.modo, 'real')
+    await m.clic(m.boton('Achicar'))
+    assert.equal(estado.salidas, 1)
+    assert.equal(recuadro().dataset.modo, undefined)
+    assert.equal(estado.giro.at(-1), 'libre')
+  } finally {
+    await m.cerrar()
+  }
+})
+
+test('Pantalla completa rechazada por el navegador: queda agrandada con estilos', async () => {
+  const { m } = await abrirVideoJugadora((w) => { w.HTMLElement.prototype.requestFullscreen = async () => { throw new Error('no permitido') } })
+  try {
+    await m.clic(m.boton('Pantalla completa'))
+    assert.equal(recuadro().dataset.modo, 'simulada')
+    // Escape achica.
+    await m.act(async () => { m.w.document.dispatchEvent(new m.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await m.esperar()
+    assert.equal(recuadro().dataset.modo, undefined)
+  } finally {
+    await m.cerrar()
+  }
+})
+
 test('Exportar MP4: en un navegador sin WebCodecs avisa qué usar y no deja exportar', async () => {
   const m = await montarComponente({ supabase: supabaseFalso() })
   try {

@@ -40,6 +40,8 @@ function AppJugadora() {
   const [cuenta, setCuenta] = useState({ estado: 'cargando' })
   const [seccion, setSeccion] = useState('inicio')
   const [vistaWellness, setVistaWellness] = useState('bienestar')
+  const [confirmarCierre, setConfirmarCierre] = useState(false)
+  const botonCerrarRef = useRef(null)
   const pedido = useRef(undefined)
   if (pedido.current === undefined) pedido.current = leerPedido()
   const usuarioId = sesion?.user?.id ?? null
@@ -148,7 +150,9 @@ function AppJugadora() {
             <p className="jg-nombre">{perfil.nombre} {perfil.apellido}</p>
             <p className="jg-categoria">{perfil.categoria}</p>
           </div>
-          <button type="button" className="jg-boton jg-boton-salir" onClick={cerrarSesion}>Salir</button>
+          <button ref={botonCerrarRef} type="button" className="jg-boton jg-boton-salir" onClick={() => setConfirmarCierre(true)}>
+            <Icono nombre="puerta" className="jg-boton-icono" />Cerrar sesión
+          </button>
         </div>
       </header>
 
@@ -171,6 +175,54 @@ function AppJugadora() {
           ))}
         </div>
       </nav>
+
+      {confirmarCierre && (
+        <ConfirmarCierre
+          onCancelar={() => { setConfirmarCierre(false); botonCerrarRef.current?.focus() }}
+          onConfirmar={async () => { await cerrarSesion(); setConfirmarCierre(false) }}
+        />
+      )}
+    </div>
+  )
+}
+
+// Cartel para no cerrar la sesión de un toque sin querer (el botón está siempre a la vista, arriba a la derecha).
+// «Cancelar» queda elegido de entrada; Escape o tocar afuera también cancelan.
+function ConfirmarCierre({ onCancelar, onConfirmar }) {
+  const [cerrando, setCerrando] = useState(false)
+  const cancelarRef = useRef(null)
+  const confirmarRef = useRef(null)
+
+  useEffect(() => { cancelarRef.current?.focus() }, [])
+
+  function teclas(e) {
+    if (e.key === 'Escape' && !cerrando) { e.preventDefault(); onCancelar() }
+    // El foco no sale del cartel: Tab va y viene entre los dos botones.
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const otro = document.activeElement === cancelarRef.current ? confirmarRef.current : cancelarRef.current
+      otro?.focus()
+    }
+  }
+
+  async function confirmar() {
+    setCerrando(true)
+    await onConfirmar()
+  }
+
+  return (
+    <div className="jg-velo" onClick={(e) => { if (e.target === e.currentTarget && !cerrando) onCancelar() }}>
+      <div className="jg-tarjeta jg-dialogo" role="alertdialog" aria-modal="true" aria-labelledby="jg-cierre-titulo"
+        aria-describedby="jg-cierre-texto" onKeyDown={teclas}>
+        <h2 id="jg-cierre-titulo" className="jg-subtitulo">¿Cerrar sesión?</h2>
+        <p id="jg-cierre-texto" className="jg-texto">Para volver a entrar vas a tener que pedir un código nuevo por mail.</p>
+        <div className="jg-fila-botones">
+          <button ref={cancelarRef} type="button" className="jg-boton jg-boton-principal" disabled={cerrando} onClick={onCancelar}>Cancelar</button>
+          <button ref={confirmarRef} type="button" className="jg-boton" disabled={cerrando} aria-busy={cerrando || undefined} onClick={confirmar}>
+            {cerrando ? 'Cerrando…' : 'Cerrar sesión'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

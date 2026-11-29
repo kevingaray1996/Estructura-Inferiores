@@ -6,6 +6,8 @@ import { CAMBIO_MARCA, lugarMarca, textoVence } from '../utils/analisis/comparti
 import CapaReproduccion from '../components/analisis/dibujo/CapaReproduccion'
 import { useZoomContenedor } from '../components/analisis/dibujo/apoyo'
 import '../components/analisis/dibujo/dibujo.css'
+import { EVENTOS_PANTALLA_COMPLETA, elementoEnPantallaCompleta, entrarPantallaCompleta, salirPantallaCompleta } from '../utils/pantallaCompleta'
+import Icono from './iconos'
 
 // «Videos» del portal (etapa 6, docs/analisis-etapa6.md §Parte B): las playlists que el cuerpo técnico le compartió y
 // siguen vigentes. Todo sale de las funciones portal_* de la base (nunca de las tablas de Análisis).
@@ -55,6 +57,8 @@ function VerVideo({ id, onVolver }) {
   const [listo, setListo] = useState(false)
   const [reproduciendo, setReproduciendo] = useState(false)
   const [segundos, setSegundos] = useState(0) // para mover la marca de agua
+  const [modo, setModo] = useState(null) // pantalla completa: null (no), 'real' o 'simulada' (ver utils/pantallaCompleta)
+  const pantallaRef = useRef(null)
   const zonaRef = useRef(null)
   const playerRef = useRef(null)
   const vistosRef = useRef(new Set())
@@ -144,7 +148,34 @@ function VerVideo({ id, onVolver }) {
   }
   const repetir = () => { try { playerRef.current?.seekTo(Number(clip.inicio), true); playerRef.current?.playVideo() } catch { /* nada */ } }
 
+  // Pantalla completa del recuadro propio (video + capa + marca + dibujos + controles), nunca la de YouTube:
+  // los límites del clip siguen a cargo del reloj de arriba en cualquier celular.
+  async function ampliar() { setModo(await entrarPantallaCompleta(pantallaRef.current)) }
+  async function achicar() { await salirPantallaCompleta(); setModo(null) }
+
+  // Si sale de la pantalla completa real por su cuenta (botón Atrás de Android, Escape), se vuelve a la vista normal.
+  useEffect(() => {
+    if (modo !== 'real') return undefined
+    const alCambiar = () => { if (!elementoEnPantallaCompleta()) setModo(null) }
+    EVENTOS_PANTALLA_COMPLETA.forEach((ev) => document.addEventListener(ev, alCambiar))
+    return () => EVENTOS_PANTALLA_COMPLETA.forEach((ev) => document.removeEventListener(ev, alCambiar))
+  }, [modo])
+
+  // Simulada (iPhone): la página de atrás no se mueve y Escape achica.
+  useEffect(() => {
+    if (modo !== 'simulada') return undefined
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const tecla = (e) => { if (e.key === 'Escape') setModo(null) }
+    document.addEventListener('keydown', tecla)
+    return () => { document.body.style.overflow = antes; document.removeEventListener('keydown', tecla) }
+  }, [modo])
+
+  // Al cerrar el video estando agrandado, se sale de la pantalla completa.
+  useEffect(() => () => { void salirPantallaCompleta() }, [])
+
   const marca = lugarMarca(segundos)
+  const rotulo = clip ? `Clip ${indice + 1}/${clips.length}${clip.rotulo ? ` · ${clip.rotulo}` : ''}` : ''
   return (
     <div className="jg-pila">
       <button type="button" className="jg-boton jg-video-volver" onClick={onVolver}>← Mis videos</button>
@@ -158,21 +189,40 @@ function VerVideo({ id, onVolver }) {
           <p className="jg-texto jg-texto-suave">{textoVence(video.vence_en)}</p>
         </div>
         {video.mensaje && <p className="jg-texto jg-video-mensaje">«{video.mensaje}»</p>}
-        <div className="jg-video dib-marco" onContextMenu={(e) => e.preventDefault()}>
-          <div ref={zoomRef} className="dib-zoom dib-sin-interfaz"><div ref={zonaRef} /></div>
-          {dibujo?.ok && rango && <CapaReproduccion obtenerPlayer={obtenerPlayer} dibujo={dibujo.dibujo} rango={rango} onZoom={aplicarZoom} />}
-          {/* Capa encima del video: no deja tocar el título ni el logo de YouTube. Tocar = pausa / sigue. */}
-          <button type="button" className="jg-video-escudo" aria-label={reproduciendo ? 'Pausar' : 'Reproducir'} onClick={alternar} />
-          <p className="jg-video-marca" aria-hidden="true" style={{ left: `${marca.x}%`, top: `${marca.y}%` }}>Visto por: {video.marca}</p>
-          {!listo && <p className="jg-video-aviso">Cargando…</p>}
-        </div>
-        {clip && <p className="jg-texto jg-video-rotulo">Clip {indice + 1}/{clips.length}{clip.rotulo ? ` · ${clip.rotulo}` : ''}</p>}
-        {clip?.nota && <p className="jg-texto jg-video-nota">{clip.nota}</p>}
-        <div className="jg-video-controles" role="group" aria-label="Controles">
-          <button type="button" className="jg-boton" aria-label="Clip anterior" disabled={indice <= 0} onClick={() => setIndice((i) => i - 1)}>⏮</button>
-          <button type="button" className="jg-boton jg-boton-principal" aria-label={reproduciendo ? 'Pausar' : 'Reproducir'} disabled={!listo} onClick={alternar}>{reproduciendo ? '⏸' : '▶'}</button>
-          <button type="button" className="jg-boton" aria-label="Clip siguiente" disabled={indice >= clips.length - 1} onClick={() => setIndice((i) => i + 1)}>⏭</button>
-          <button type="button" className="jg-boton" disabled={!listo} onClick={repetir}>↻ Repetir</button>
+        {/* Este recuadro es el que se agranda: lleva adentro el video con todo lo que va encima y los controles. */}
+        <div ref={pantallaRef} className="jg-video-pantalla" data-modo={modo || undefined}
+          role={modo ? 'dialog' : undefined} aria-modal={modo ? 'true' : undefined} aria-label={modo ? 'Video en pantalla completa' : undefined}>
+          {modo && (
+            <div className="jg-video-barra">
+              <p className="jg-video-barra-rotulo">{rotulo}</p>
+              <button type="button" className="jg-boton jg-video-achicar" onClick={achicar}>
+                <Icono nombre="achicar" className="jg-boton-icono" />Achicar
+              </button>
+            </div>
+          )}
+          <div className="jg-video-cuadro">
+            <div className="jg-video dib-marco" onContextMenu={(e) => e.preventDefault()}>
+              <div ref={zoomRef} className="dib-zoom dib-sin-interfaz"><div ref={zonaRef} /></div>
+              {dibujo?.ok && rango && <CapaReproduccion obtenerPlayer={obtenerPlayer} dibujo={dibujo.dibujo} rango={rango} onZoom={aplicarZoom} />}
+              {/* Capa encima del video: no deja tocar el título ni el logo de YouTube. Tocar = pausa / sigue. */}
+              <button type="button" className="jg-video-escudo" aria-label={reproduciendo ? 'Pausar' : 'Reproducir'} onClick={alternar} />
+              <p className="jg-video-marca" aria-hidden="true" style={{ left: `${marca.x}%`, top: `${marca.y}%` }}>Visto por: {video.marca}</p>
+              {!listo && <p className="jg-video-aviso">Cargando…</p>}
+            </div>
+          </div>
+          {!modo && clip && <p className="jg-texto jg-video-rotulo">{rotulo}</p>}
+          {!modo && clip?.nota && <p className="jg-texto jg-video-nota">{clip.nota}</p>}
+          <div className="jg-video-controles" role="group" aria-label="Controles">
+            <button type="button" className="jg-boton" aria-label="Clip anterior" disabled={indice <= 0} onClick={() => setIndice((i) => i - 1)}>⏮</button>
+            <button type="button" className="jg-boton jg-boton-principal" aria-label={reproduciendo ? 'Pausar' : 'Reproducir'} disabled={!listo} onClick={alternar}>{reproduciendo ? '⏸' : '▶'}</button>
+            <button type="button" className="jg-boton" aria-label="Clip siguiente" disabled={indice >= clips.length - 1} onClick={() => setIndice((i) => i + 1)}>⏭</button>
+            <button type="button" className="jg-boton" disabled={!listo} onClick={repetir}>↻ Repetir</button>
+          </div>
+          {!modo && (
+            <button type="button" className="jg-boton jg-video-ampliar" onClick={ampliar}>
+              <Icono nombre="ampliar" className="jg-boton-icono" />Pantalla completa
+            </button>
+          )}
         </div>
         <p className="jg-texto jg-texto-suave">Tu nombre aparece sobre el video y cambia de lugar cada {CAMBIO_MARCA} segundos. El video es solo para vos.</p>
       </>}
