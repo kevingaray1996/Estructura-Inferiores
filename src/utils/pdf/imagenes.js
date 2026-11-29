@@ -18,6 +18,37 @@ export async function cargarImagenDataURL(url) {
   }
 }
 
+// Imagen achicada (lado mayor = `lado` px, en PNG para conservar la transparencia del escudo), para que el PDF
+// pese poco: el escudo original pesa casi 1 MB y va en cada página. Si algo falla, devuelve la original o null.
+export async function cargarImagenReducidaDataURL(url, lado = 240) {
+  if (!url) return null
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      return await new Promise((resolve, reject) => {
+        const img = new Image()
+        img.onload = () => {
+          const escala = Math.min(1, lado / Math.max(img.width, img.height))
+          const canvas = document.createElement('canvas')
+          canvas.width = Math.max(1, Math.round(img.width * escala))
+          canvas.height = Math.max(1, Math.round(img.height * escala))
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+          resolve(canvas.toDataURL('image/png'))
+        }
+        img.onerror = reject
+        img.src = objectUrl
+      })
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  } catch {
+    return cargarImagenDataURL(url)
+  }
+}
+
 // Recorte cuadrado centrado a lo ancho y desde arriba, para no cortar la cara.
 export async function cargarImagenCuadradaDataURL(url) {
   if (!url) return null
