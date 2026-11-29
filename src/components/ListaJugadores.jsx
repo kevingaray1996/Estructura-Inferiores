@@ -422,7 +422,7 @@ function ListaJugadores({ onSelectJugador: onElegirJugador, onNuevoJugador, onCa
         <EncabezadoSeccion eyebrow="Primera División" eyebrowResaltado="Fútbol femenino" titulo="Plan" resaltado="tel"
           imagenFondo="/images/plantel/plantel-femenino-portada.jpg" posicionImagen="70% 35%"
           acciones={<>
-            <Boton variante="secundario" onClick={generarPlantelPDF}>Descargar PDF</Boton>
+            <Boton variante="secundario" onClick={() => generarPlantelPDF({ jugadores, dorsales, estadisticas, categoriaNombre: jugadores[0]?.categorias?.nombre || 'Primera División' })}>Descargar PDF</Boton>
             <Boton variante="secundario" onClick={onCargaMasiva}>Carga masiva</Boton>
             <Boton onClick={onNuevoJugador}>+ Nueva jugadora</Boton>
           </>} />

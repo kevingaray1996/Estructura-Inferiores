@@ -1,12 +1,6 @@
 import { importarConRecarga } from './cargaDiferida'
 import { supabase } from '../supabaseClient'
 
-const NAVY = [26, 35, 50]
-const VERDE = [74, 222, 128]
-const BLANCO = [240, 242, 245]
-const GRIS = [138, 155, 184]
-const GRIS_CLARO = [42, 53, 72]
-
 export async function obtenerEstadisticasCategoria(categoriaId) {
   const { data: jugadores } = await supabase
     .from('jugadores')
@@ -44,74 +38,9 @@ export async function obtenerEstadisticasCategoria(categoriaId) {
 
 export async function exportarEstadisticasPDF(categoriaId, categoriaNombre) {
   const filas = await obtenerEstadisticasCategoria(categoriaId)
-
-  // jsPDF se baja recién al exportar (no al abrir Partidos).
-  const { jsPDF } = await importarConRecarga(() => import('jspdf'))
-  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' })
-  const anchoPagina = doc.internal.pageSize.getWidth()
-  const margen = 40
-
-  doc.setFillColor(...NAVY)
-  doc.rect(0, 0, anchoPagina, 70, 'F')
-  doc.setFillColor(...VERDE)
-  doc.rect(0, 0, anchoPagina, 4, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(18)
-  doc.setTextColor(...BLANCO)
-  doc.text('Estadísticas de la temporada', margen, 35)
-  doc.setFontSize(11)
-  doc.setTextColor(...GRIS)
-  doc.text(categoriaNombre || '', margen, 54)
-
-  const columnas = [
-    { label: 'Jugador', x: margen },
-    { label: 'PJ', x: margen + 220 },
-    { label: 'Titular', x: margen + 270 },
-    { label: 'Min', x: margen + 330 },
-    { label: 'Goles', x: margen + 380 },
-    { label: 'Asist.', x: margen + 430 },
-    { label: 'Amar.', x: margen + 480 },
-    { label: 'Rojas', x: margen + 530 },
-  ]
-
-  let y = 100
-  doc.setFillColor(...GRIS_CLARO)
-  doc.rect(margen, y - 14, anchoPagina - margen * 2, 20, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  doc.setTextColor(...GRIS)
-  columnas.forEach((c) => doc.text(c.label, c.x, y))
-  y += 22
-
-  doc.setFont('helvetica', 'normal')
-  filas.forEach((f, i) => {
-    if (y > 550) {
-      doc.addPage()
-      y = 50
-    }
-    if (i % 2 === 0) {
-      doc.setFillColor(248, 249, 250)
-      doc.rect(margen, y - 14, anchoPagina - margen * 2, 20, 'F')
-    }
-    doc.setFontSize(9)
-    doc.setTextColor(30, 30, 30)
-    doc.text(`${f.apellido}, ${f.nombre}`, columnas[0].x, y)
-    doc.text(String(f.partidos), columnas[1].x, y)
-    doc.text(String(f.titularidades), columnas[2].x, y)
-    doc.text(String(f.minutos), columnas[3].x, y)
-    doc.text(String(f.goles), columnas[4].x, y)
-    doc.text(String(f.asistencias), columnas[5].x, y)
-    doc.text(String(f.amarillas), columnas[6].x, y)
-    doc.text(String(f.rojas), columnas[7].x, y)
-    y += 20
-  })
-
-  if (filas.length === 0) {
-    doc.setTextColor(...GRIS)
-    doc.text('No hay jugadores cargados en esta categoría.', margen, y)
-  }
-
-  doc.save(`Estadisticas_${(categoriaNombre || 'categoria').replace(/\s+/g, '_')}.pdf`)
+  // El PDF (y jsPDF) se baja recién al exportar, no al abrir Partidos ni Plantel.
+  const { armarEstadisticasPDF } = await importarConRecarga(() => import('./generarEstadisticasPDF'))
+  return armarEstadisticasPDF(filas, categoriaNombre)
 }
 
 export async function exportarEstadisticasCSV(categoriaId, categoriaNombre) {

@@ -53,7 +53,11 @@ información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Ba
    página; qué muestran en `src/utils/pdf/contenidoFisico.js` (tests `tests/pdfFisico.test.mjs`). Las de la categoría
    ordenan de más a menos urgente; cada estado lleva su regla al pie; el de carga muestra la escala del ACWR con
    sus zonas; el de CMJ, el gráfico de todas las mediciones y las últimas 10 contra la anterior.
-2. Plantel, citación (y su imagen), estadísticas de la temporada y asistencia.
+2. Plantel, citación (y su imagen), estadísticas de la temporada y asistencia. **Hecha:** qué muestran en
+   `src/utils/pdf/contenidoPlanilla.js` (tests `tests/pdfPlanilla.test.mjs`). Plantel: la misma lista de la pantalla, por
+   línea, con dorsal, estado y minutos/goles. Citación: una hoja con titulares, cancha, suplentes y cuerpo técnico; la
+   imagen usa los colores y la letra del club. Estadísticas: líderes, G+A cada 90 (con 180 minutos o más) y total.
+   Asistencia: porcentaje como en el perfil, orden de menor a mayor y grilla día por día.
 3. Perfil de la jugadora (versiones deportiva y completa, con las comparaciones de Rendimiento).
 4. Evaluaciones e Informes automáticos.
 5. Informe de partido: portada, encabezado y pie.

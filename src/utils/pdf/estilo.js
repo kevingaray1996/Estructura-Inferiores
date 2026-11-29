@@ -158,7 +158,7 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
   }
 
   const p = {
-    doc, version, letra, relleno, trazo, imagen, conLetras, recortar,
+    doc, version, letra, relleno, trazo, imagen, conLetras, recortar, escudo,
     y: MEDIDAS.inicioContenido,
     margen: M,
     get ancho() { return ancho() },
@@ -310,14 +310,20 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     p.y += 72
   }
 
-  // Tarjetas de datos: [{ etiqueta, valor, unidad, nota, destacada, estado }], de a `columnas` por fila.
+  // Tarjetas de datos: [{ etiqueta, valor, unidad, nota, destacada, estado, peso }], de a `columnas` por fila.
+  // `peso` (1 por defecto) hace una tarjeta más ancha que las otras de su fila.
   p.tarjetas = (items, { columnas = 4, alto: h = 80 } = {}) => {
-    const gap = 10, w = (p.anchoUtil - gap * (columnas - 1)) / columnas
+    const gap = 10
     const chica = h < 70
     for (let i = 0; i < items.length; i += columnas) {
       p.espacio(h + gap)
-      items.slice(i, i + columnas).forEach((t, j) => {
-        const x = M + j * (w + gap), y = p.y
+      const fila = items.slice(i, i + columnas)
+      const pesos = fila.map((t) => t.peso || 1), totalPeso = pesos.reduce((s, x) => s + x, 0) + (columnas - fila.length)
+      const libre = p.anchoUtil - gap * (columnas - 1)
+      let cursor = M
+      fila.forEach((t, j) => {
+        const w = (libre * pesos[j]) / totalPeso, x = cursor, y = p.y
+        cursor += w + gap
         relleno(COLOR.grisSuave); doc.roundedRect(x, y, w, h, 6, 6, 'F')
         if (t.destacada) { relleno(COLOR.amarillo); doc.rect(x, y + h - 4, w, 4, 'F') }
         letra('Barlow', 'semibold', 7.5, COLOR.gris)
@@ -333,8 +339,9 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
         let tam = chica ? 22 : 27
         letra('BarlowCondensed', 'bold', tam, COLOR.texto)
         while (tam > 14 && doc.getTextWidth(valor) + anchoUnidad > x + w - 11 - vx) { tam -= 1; letra('BarlowCondensed', 'bold', tam, COLOR.texto) }
-        doc.text(valor, vx, vy)
-        if (t.unidad) { const a = doc.getTextWidth(valor); letra('Barlow', 'semibold', 10, COLOR.gris); doc.text(String(t.unidad), vx + a + 4, vy) }
+        const valorVisible = recortar(valor, x + w - 11 - vx - anchoUnidad)
+        doc.text(valorVisible, vx, vy)
+        if (t.unidad) { const a = doc.getTextWidth(valorVisible); letra('Barlow', 'semibold', 10, COLOR.gris); doc.text(String(t.unidad), vx + a + 4, vy) }
         if (t.nota) { letra('Barlow', 'normal', 8, COLOR.gris); doc.text(recortar(String(t.nota), w - 22), x + 11, y + h - 11) }
       })
       p.y += h + gap

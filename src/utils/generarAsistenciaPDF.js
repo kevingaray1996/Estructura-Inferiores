@@ -1,67 +1,26 @@
-import { jsPDF } from 'jspdf'
-import { supabase } from '../supabaseClient'
-import { obtenerJugadoresDeCategoria } from './jugadoresCategoria'
-import { ESCUDO_URL } from '../config/club'
+// PDF de asistencia (Asistencia → elegir fechas → «Descargar PDF»), con el estilo único (docs/pdf-estilo.md).
+// Resumen por jugadora con su porcentaje (el mismo cálculo de la portada del perfil) y una grilla día por día.
+// Qué muestra: utils/pdf/contenidoPlanilla.js.
+import { COLOR, crearPdf, fechaCorta, nombreArchivo } from './pdf/estilo.js'
+import { AUSENCIAS_PARA_MARCAR, bloquesDeFechas, ESTADOS_ASISTENCIA, resumenAsistencia } from './pdf/contenidoPlanilla.js'
 
-const NEGRO = [23, 23, 23]
-const AMARILLO = [251, 191, 36]
-const BLANCO = [255, 255, 255]
-const GRIS = [90, 100, 115]
-const TEXTO_OSCURO = [30, 30, 30]
-const AMARILLO_CLARO = [255, 251, 235]
-const ROJO_CLARO = [255, 235, 235]
-const ROJO = [200, 60, 60]
-
-const ESTADO_LABEL = {
-  presente: 'Presente',
-  tarde: 'Tarde',
-  ausente: 'Ausente',
-  lesionado: 'Lesionado',
-  enfermo: 'Enfermo',
-}
-const ESTADO_COLOR = {
-  presente: [74, 222, 128],
-  tarde: [251, 191, 36],
-  ausente: [248, 113, 113],
-  lesionado: [251, 146, 60],
-  enfermo: [125, 211, 252],
+const fechaDe = (iso) => fechaCorta(new Date(`${iso}T12:00:00`))
+const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+// Color de cada casilla de la grilla: ausente en rojo (alerta), tarde en amarillo, justificadas en gris.
+const CASILLA = {
+  presente: { fondo: null, texto: COLOR.gris },
+  tarde: { fondo: COLOR.amarilloClaro, texto: COLOR.texto },
+  ausente: { fondo: COLOR.rojo, texto: COLOR.blanco },
+  lesionado: { fondo: COLOR.grisBarra, texto: COLOR.texto },
+  enfermo: { fondo: COLOR.grisBarra, texto: COLOR.texto },
 }
 
-async function cargarImagenDataURL(url) {
-  if (!url) return null
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const blob = await res.blob()
-    return await new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(reader.result)
-      reader.onerror = reject
-      reader.readAsDataURL(blob)
-    })
-  } catch {
-    return null
-  }
-}
-
-function formatoDeDataUrl(dataUrl) {
-  const match = /^data:image\/(\w+);/.exec(dataUrl || '')
-  return match ? match[1].toUpperCase() : 'PNG'
-}
-
-function formatearFechaCorta(fechaStr) {
-  const partes = (fechaStr || '').split('-')
-  if (partes.length !== 3) return fechaStr || ''
-  return `${partes[2]}/${partes[1]}`
-}
-
-export async function generarAsistenciaPDF(categoriaId, categoriaNombre, desdeISO, hastaISO) {
-  const escudoDataUrl = await cargarImagenDataURL(ESCUDO_URL)
-
+export async function generarAsistenciaPDF(categoriaId, categoriaNombre, desdeISO, hastaISO, opciones = {}) {
+  // La lectura de la base se carga recién acá (así este archivo se puede probar sin Supabase).
+  const [{ supabase }, { obtenerJugadoresDeCategoria }] = await Promise.all([import('../supabaseClient'), import('./jugadoresCategoria')])
   const { data: categoriasData } = await supabase.from('categorias').select('id, es_reserva')
   const { data: jugadoresData } = await obtenerJugadoresDeCategoria(supabase, categoriaId, categoriasData)
   const jugadores = jugadoresData || []
-
   const ids = jugadores.map((j) => j.id)
   let asistencias = []
   if (ids.length > 0) {
@@ -74,173 +33,75 @@ export async function generarAsistenciaPDF(categoriaId, categoriaNombre, desdeIS
       .order('fecha', { ascending: true })
     asistencias = data || []
   }
+  return armarAsistenciaPDF({ jugadores, asistencias, categoriaNombre, desdeISO, hastaISO }, opciones)
+}
 
-  const porJugador = {}
-  jugadores.forEach((j) => {
-    porJugador[j.id] = {
-      registros: [],
-      conteo: { presente: 0, tarde: 0, ausente: 0, lesionado: 0, enfermo: 0 },
-    }
+// opciones (tests): recursos, fecha, guardar.
+export async function armarAsistenciaPDF({ jugadores = [], asistencias = [], categoriaNombre = '', desdeISO, hastaISO }, opciones = {}) {
+  const r = resumenAsistencia(jugadores, asistencias)
+  const periodo = `${fechaDe(desdeISO)} al ${fechaDe(hastaISO)}`
+  const p = await crearPdf({ titulo: 'Asistencia', categoria: [categoriaNombre, periodo].filter(Boolean).join(' · '), orientacion: 'landscape', fecha: opciones.fecha, recursos: opciones.recursos })
+  const { doc, letra, relleno, recortar, margen: M } = p
+
+  p.tarjetas([
+    { etiqueta: 'Asistencia promedio', valor: r.promedio === null ? '—' : `${r.promedio} %`, nota: 'Presentes y tardes sobre las sesiones', destacada: true },
+    { etiqueta: 'Sesiones registradas', valor: String(r.fechas.length), nota: periodo },
+    { etiqueta: `Con ${AUSENCIAS_PARA_MARCAR} o más ausencias`, estado: 'alerta', valor: String(r.marcadas), nota: r.marcadas ? 'Ver la columna Aviso' : 'Ninguna jugadora' },
+    { etiqueta: 'Ausencias justificadas', valor: String(r.justificadas), nota: 'Lesión o enfermedad (no cuentan)' },
+  ], { alto: 64 })
+
+  p.seccion('Resumen por jugadora', 'De menor a mayor asistencia')
+  p.tabla({
+    columnas: [
+      { titulo: 'Jugadora', peso: 3 }, { titulo: 'Presente', derecha: true }, { titulo: 'Tarde', derecha: true }, { titulo: 'Ausente', derecha: true },
+      { titulo: 'Lesionada', derecha: true }, { titulo: 'Enferma', derecha: true }, { titulo: 'Asistencia', derecha: true, negrita: true }, { titulo: 'Aviso', peso: 1.5 },
+    ],
+    filas: r.ordenadas.map((f) => [
+      `${f.jugadora.apellido}, ${f.jugadora.nombre}`, String(f.conteo.presente), String(f.conteo.tarde), String(f.conteo.ausente),
+      String(f.conteo.lesionado), String(f.conteo.enfermo), f.porcentaje === null ? '—' : `${f.porcentaje} %`,
+      f.marcada ? `${f.conteo.ausente} ausencias` : f.registros ? '' : 'Sin registros',
+    ]),
+    final: ['PROMEDIO DE LA CATEGORÍA', '', '', '', '', '', r.promedio === null ? '—' : `${r.promedio} %`, ''],
+    vacio: 'No hay jugadoras en esta categoría.',
+    altoFila: 17,
   })
-  asistencias.forEach((a) => {
-    if (!porJugador[a.jugador_id]) return
-    porJugador[a.jugador_id].registros.push(a)
-    if (porJugador[a.jugador_id].conteo[a.estado] !== undefined) {
-      porJugador[a.jugador_id].conteo[a.estado]++
-    }
-  })
 
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 40
-
-  function dibujarEncabezado() {
-    doc.setFillColor(...NEGRO)
-    doc.rect(0, 0, pageWidth, 90, 'F')
-    doc.setFillColor(...AMARILLO)
-    doc.rect(0, 90, pageWidth, 4, 'F')
-    if (escudoDataUrl) {
-      try {
-        const formato = formatoDeDataUrl(escudoDataUrl)
-        doc.addImage(escudoDataUrl, formato, pageWidth - margin - 44, 22, 44, 44)
-      } catch {
-        // ignorar
+  // Grilla día por día: una fila por jugadora (mismo orden), una columna por sesión; si hay muchas, en bloques.
+  if (r.fechas.length) {
+    const anchoNombre = 170, anchoCasilla = 26, altoFila = 15
+    const porBloque = Math.max(1, Math.floor((p.anchoUtil - anchoNombre) / anchoCasilla))
+    const bloques = bloquesDeFechas(r.fechas, porBloque)
+    bloques.forEach((fechas, b) => {
+      p.seccion('Día por día', bloques.length > 1 ? `Parte ${b + 1} de ${bloques.length}` : 'P presente · T tarde · A ausente · L lesionada · E enferma', 24 + altoFila * 3)
+      const anchoGrilla = anchoNombre + fechas.length * anchoCasilla
+      const cabecera = () => {
+        relleno(COLOR.negro); doc.rect(M, p.y, anchoGrilla, 20, 'F')
+        letra('BarlowCondensed', 'bold', 9, COLOR.blanco); doc.text('JUGADORA', M + 8, p.y + 13.5)
+        letra('BarlowCondensed', 'semibold', 8, COLOR.blanco)
+        fechas.forEach((f, i) => doc.text(diaMes(f), M + anchoNombre + i * anchoCasilla + anchoCasilla / 2, p.y + 13.5, { align: 'center' }))
+        p.y += 20
       }
-    }
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(18)
-    doc.setTextColor(...BLANCO)
-    doc.text('Reporte de asistencia', margin, 40)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(11)
-    doc.setTextColor(...AMARILLO)
-    doc.text(
-      `${categoriaNombre || ''} — ${formatearFechaCorta(desdeISO)} al ${formatearFechaCorta(hastaISO)}`,
-      margin,
-      58
-    )
-    const hoy = new Date()
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(200, 200, 200)
-    doc.text(
-      `Club Comunicaciones — generado el ${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`,
-      margin,
-      76
-    )
-  }
-
-  dibujarEncabezado()
-
-  let y = 118
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
-  doc.setTextColor(...NEGRO)
-  doc.text('RESUMEN', margin, y)
-  y += 16
-
-  const colX = [margin, margin + 190, margin + 250, margin + 310, margin + 375, margin + 440]
-  doc.setFillColor(...NEGRO)
-  doc.rect(margin, y, pageWidth - margin * 2, 20, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.setTextColor(...AMARILLO)
-  doc.text('Jugadora', colX[0] + 8, y + 14)
-  doc.text('Presente', colX[1], y + 14)
-  doc.text('Tarde', colX[2], y + 14)
-  doc.text('Ausente', colX[3], y + 14)
-  doc.text('Lesion.', colX[4], y + 14)
-  doc.text('Enfermo', colX[5], y + 14)
-  y += 20
-
-  doc.setFont('helvetica', 'normal')
-  jugadores.forEach((j, i) => {
-    if (y > pageHeight - 60) {
-      doc.addPage()
-      dibujarEncabezado()
-      y = 118
-    }
-    const c = porJugador[j.id].conteo
-    const alerta = c.ausente >= 2
-    doc.setFillColor(...(alerta ? ROJO_CLARO : i % 2 === 0 ? AMARILLO_CLARO : [255, 255, 255]))
-    doc.rect(margin, y, pageWidth - margin * 2, 18, 'F')
-
-    doc.setFontSize(8.5)
-    doc.setTextColor(...(alerta ? ROJO : NEGRO))
-    doc.text(`${j.apellido}, ${j.nombre}`, colX[0] + 8, y + 13)
-
-    doc.setTextColor(...TEXTO_OSCURO)
-    doc.text(String(c.presente), colX[1], y + 13)
-    doc.text(String(c.tarde), colX[2], y + 13)
-    doc.setTextColor(...(alerta ? ROJO : TEXTO_OSCURO))
-    doc.text(String(c.ausente), colX[3], y + 13)
-    doc.setTextColor(...TEXTO_OSCURO)
-    doc.text(String(c.lesionado), colX[4], y + 13)
-    doc.text(String(c.enfermo), colX[5], y + 13)
-
-    y += 18
-  })
-
-  y += 28
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
-  doc.setTextColor(...NEGRO)
-  if (y > pageHeight - 80) {
-    doc.addPage()
-    dibujarEncabezado()
-    y = 118
-  }
-  doc.text('DETALLE DÍA POR DÍA', margin, y)
-  y += 20
-
-  jugadores.forEach((j) => {
-    const info = porJugador[j.id]
-    if (info.registros.length === 0) return
-
-    if (y > pageHeight - 90) {
-      doc.addPage()
-      dibujarEncabezado()
-      y = 118
-    }
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.setTextColor(...NEGRO)
-    doc.text(`${j.apellido}, ${j.nombre}`, margin, y)
-    doc.setDrawColor(...AMARILLO)
-    doc.setLineWidth(1.5)
-    doc.line(margin, y + 5, margin + 28, y + 5)
-    y += 18
-
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    let x = margin
-    info.registros.forEach((r) => {
-      const texto = `${formatearFechaCorta(r.fecha)}: ${ESTADO_LABEL[r.estado] || r.estado}`
-      const ancho = doc.getTextWidth(texto) + 16
-      if (x + ancho > pageWidth - margin) {
-        x = margin
-        y += 18
-        if (y > pageHeight - 60) {
-          doc.addPage()
-          dibujarEncabezado()
-          y = 118
-        }
-      }
-      const color = ESTADO_COLOR[r.estado] || GRIS
-      doc.setFillColor(...color)
-      doc.roundedRect(x, y - 10, ancho - 4, 14, 4, 4, 'F')
-      doc.setTextColor(...NEGRO)
-      doc.text(texto, x + 8, y)
-      x += ancho
+      cabecera()
+      r.ordenadas.forEach((f, n) => {
+        if (p.espacio(altoFila)) cabecera()
+        if (n % 2 === 1) { relleno(COLOR.grisSuave); doc.rect(M, p.y, anchoGrilla, altoFila, 'F') }
+        letra('Barlow', 'semibold', 8.5, COLOR.texto)
+        doc.text(recortar(`${f.jugadora.apellido}, ${f.jugadora.nombre}`, anchoNombre - 14), M + 8, p.y + 10.5)
+        fechas.forEach((fecha, i) => {
+          const estado = f.porFecha[fecha]
+          if (!estado) return
+          const x = M + anchoNombre + i * anchoCasilla
+          const c = CASILLA[estado] || CASILLA.presente
+          if (c.fondo) { relleno(c.fondo); doc.roundedRect(x + 3, p.y + 2, anchoCasilla - 6, altoFila - 4, 2, 2, 'F') }
+          letra('BarlowCondensed', 'bold', 8.5, c.texto)
+          doc.text(ESTADOS_ASISTENCIA[estado]?.letra || '?', x + anchoCasilla / 2, p.y + 10.5, { align: 'center' })
+        })
+        p.y += altoFila
+      })
+      p.y += 8
     })
-    y += 28
-  })
+  }
+  p.parrafo('Asistencia: presentes y tardes sobre las sesiones registradas; lesión y enfermedad son ausencias justificadas y no cuentan. Es el mismo cálculo de la portada del perfil.', { tam: 8.5 })
 
-  doc.save(
-    `Asistencia_${(categoriaNombre || 'categoria').replace(/\s+/g, '_')}_${desdeISO}_a_${hastaISO}.pdf`
-  )
+  return p.terminar(nombreArchivo('Asistencia', categoriaNombre || 'categoria', desdeISO, 'a', hastaISO), { guardar: opciones.guardar !== false })
 }

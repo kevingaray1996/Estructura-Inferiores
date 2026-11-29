@@ -2,6 +2,19 @@ import { supabase } from '../supabaseClient'
 import { ESCUDO_URL } from '../config/club'
 
 const WIDTH = 1080
+// Letra de los títulos de la app; si no carga, Arial.
+const LETRA = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"
+
+async function cargarLetras() {
+  try {
+    if (typeof FontFace === 'undefined' || !document.fonts) return
+    const base = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/')
+    const letra = new FontFace('Barlow Condensed', `url(${base}fonts/BarlowCondensed-Bold.ttf)`, { weight: '700' })
+    document.fonts.add(await letra.load())
+  } catch {
+    // Sin la letra del club, la imagen sale con Arial.
+  }
+}
 const PADDING = 42
 const COLUMNS = 3
 const GAP = 22
@@ -10,15 +23,16 @@ const INFO_HEIGHT = 118
 const CARD_HEIGHT = 160
 const CARD_RADIUS = 26
 
-const HEADER_BG = '#171717'
+// Colores del club (los mismos de src/appearance/apariencia.css y de los PDF, docs/pdf-estilo.md).
+const HEADER_BG = '#0B0B0A'
 const PAGE_BG = '#FFFFFF'
-const PANEL_BG = '#F3F4F6'
-const CARD_BORDER = '#E5E7EB'
-const TEXT_DARK = '#111827'
-const MUTED = '#6B7280'
-const GOLD = '#FBBF24'
+const PANEL_BG = '#F5F4F0'
+const CARD_BORDER = '#E0DED7'
+const TEXT_DARK = '#1C1C1A'
+const MUTED = '#686762'
+const GOLD = '#F4C400'
 const WHITE = '#FFFFFF'
-const RIVAL_FALLBACK_BG = '#374151'
+const RIVAL_FALLBACK_BG = '#3C3C38'
 
 function formatearFecha(fechaStr) {
   if (!fechaStr) return ''
@@ -88,7 +102,7 @@ function drawShield(ctx, x, y, size, img, fallbackText, fill, textColor) {
   }
   drawRoundedRect(ctx, x - size / 2, y - size / 2, size, size, 16, fill)
   ctx.fillStyle = textColor
-  ctx.font = 'bold 28px Arial'
+  ctx.font = `bold 28px ${LETRA}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(fallbackText || '?', x, y + 1)
@@ -107,7 +121,7 @@ function drawAvatar(ctx, x, y, radius, img, initials) {
     ctx.fillStyle = PANEL_BG
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
     ctx.fillStyle = MUTED
-    ctx.font = 'bold 38px Arial'
+    ctx.font = `bold 38px ${LETRA}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(initials || '–', x, y + 2)
@@ -181,6 +195,7 @@ export async function generarImagenCitacion(partidoId) {
   const cardWidth = (WIDTH - PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS
   const canvasHeight = HEADER_HEIGHT + INFO_HEIGHT + 60 + rows * (CARD_HEIGHT + GAP) + 70
 
+  await cargarLetras()
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = canvasHeight
@@ -192,21 +207,21 @@ export async function generarImagenCitacion(partidoId) {
   drawRoundedRect(ctx, 0, 0, WIDTH, HEADER_HEIGHT, 0, HEADER_BG)
   drawRoundedRect(ctx, 0, HEADER_HEIGHT - 8, WIDTH, 8, 0, GOLD)
 
-  drawShield(ctx, 90, 85, 86, escudoClubImg, 'CC', '#0F1419', WHITE)
+  drawShield(ctx, 90, 85, 86, escudoClubImg, 'CC', HEADER_BG, WHITE)
   drawShield(ctx, WIDTH - 90, 85, 86, escudoRivalImg, (partido.rival?.[0] || '?').toUpperCase(), RIVAL_FALLBACK_BG, WHITE)
 
   ctx.fillStyle = WHITE
-  ctx.font = 'bold 76px Arial'
+  ctx.font = `bold 76px ${LETRA}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('VS', WIDTH / 2, 105)
 
   ctx.fillStyle = WHITE
-  ctx.font = 'bold 36px Arial'
+  ctx.font = `bold 36px ${LETRA}`
   ctx.fillText(partido.rival || 'Rival', WIDTH / 2, 165)
 
   ctx.fillStyle = GOLD
-  ctx.font = 'bold 26px Arial'
+  ctx.font = `bold 26px ${LETRA}`
   ctx.textAlign = 'left'
   ctx.fillText('CITACIÓN', 120, 52)
 
@@ -226,11 +241,11 @@ export async function generarImagenCitacion(partidoId) {
     ctx.fillStyle = GOLD
     ctx.fillRect(x, y, 6, INFO_HEIGHT)
     ctx.fillStyle = MUTED
-    ctx.font = 'bold 20px Arial'
+    ctx.font = `bold 20px ${LETRA}`
     ctx.textAlign = 'left'
     ctx.fillText(item.label, x + 18, y + 28)
     ctx.fillStyle = TEXT_DARK
-    ctx.font = 'bold 28px Arial'
+    ctx.font = `bold 28px ${LETRA}`
     const maxWidth = infoBlockWidth - 36
     const lines = wrapText(ctx, item.value, maxWidth)
     lines.forEach((line, lineIndex) => {
@@ -240,7 +255,7 @@ export async function generarImagenCitacion(partidoId) {
 
   const gridStartY = HEADER_HEIGHT + INFO_HEIGHT + 56
   ctx.fillStyle = TEXT_DARK
-  ctx.font = 'bold 26px Arial'
+  ctx.font = `bold 26px ${LETRA}`
   ctx.textAlign = 'left'
   ctx.fillText('Convocadas', PADDING, gridStartY - 18)
 
@@ -259,7 +274,7 @@ export async function generarImagenCitacion(partidoId) {
 
     const nombre = `${c.jugadores?.apellido || ''} ${c.jugadores?.nombre || ''}`.trim()
     ctx.fillStyle = TEXT_DARK
-    ctx.font = 'bold 26px Arial'
+    ctx.font = `bold 26px ${LETRA}`
     ctx.textAlign = 'left'
     const lines = wrapText(ctx, nombre || 'Sin nombre', cardWidth - 26)
     lines.forEach((line, lineIndex) => {
