@@ -36,3 +36,6 @@ supabase/auditoria-seguridad/
 # PDFs reales de COMET para pruebas: tienen nombres de personas, nunca a GitHub
 Comet-prueba/
 comet-pruebas/
+
+# Ajustes personales de Claude Code (modelo, permisos), solo en esta compu
+.claude/settings.local.json
