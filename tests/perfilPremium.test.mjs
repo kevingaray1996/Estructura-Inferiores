@@ -32,9 +32,9 @@ test('Perfil Premium: mismos select y tablas, sin integración de acciones ni nu
 
 test('Perfil Premium: generadores, diez opciones y datos PDF intactos', () => {
   // generarPerfilPDF.js se rediseñó a propósito (página 1): sus tests están en portadaPerfil.test.mjs.
-  // El modal solo suma el dorsal; fuera de eso, su lógica sigue igual.
-  const sinDorsal = s => s.replace(/^\s*dorsal,\n/gm, '')
-  assert.equal(soloLogica(sinDorsal(leer('src/components/PdfPerfilModal.jsx'))), soloLogica(anterior('src/components/PdfPerfilModal.jsx')), 'PdfPerfilModal')
+  // El modal se rediseñó a propósito (versión deportiva o completa, docs/pdf-estilo.md): conserva las diez opciones.
+  const modal = leer('src/components/PdfPerfilModal.jsx')
+  for (const clave of ['generales', 'estadisticas', 'medico', 'nutricion', 'psicologia', 'cmj', 'wellness', 'fisico', 'asistencia', 'trayectoria']) assert.match(modal, new RegExp("clave: '" + clave + "'"))
   // generarBienestarPDF.js se rediseñó a propósito (estilo único, docs/pdf-estilo.md): sus tests están en pdfFisico.test.mjs.
   const anteriorPerfil = anterior('src/components/PerfilJugador.jsx'), ahora = leer('src/components/PerfilJugador.jsx')
   const props = s => [...s.slice(s.indexOf('<PdfPerfilModal')).matchAll(/(\w+)=\{([\w]+)\}/g)].map(m => [m[1], m[2]])

@@ -14,6 +14,11 @@ const OPCIONES = [
   { clave: 'asistencia', label: 'Asistencia' },
   { clave: 'trayectoria', label: 'Trayectoria entre categorías' },
 ]
+const SALUD = ['medico', 'nutricion', 'psicologia']
+const VERSIONES = [
+  { valor: 'deportiva', label: 'Deportiva', detalle: 'Para compartir. Sin datos de salud.' },
+  { valor: 'completa', label: 'Completa', detalle: 'Uso interno. Suma salud y dice «Confidencial».' },
+]
 
 function PdfPerfilModal({
   jugador,
@@ -34,6 +39,8 @@ function PdfPerfilModal({
   const [secciones, setSecciones] = useState(
     OPCIONES.reduce((acc, o) => ({ ...acc, [o.clave]: true }), {})
   )
+  // Deportiva: se puede compartir, nunca lleva salud. Completa: interna, con «CONFIDENCIAL» en cada página.
+  const [version, setVersion] = useState('deportiva')
   const [generando, setGenerando] = useState(false)
 
   function toggle(clave) {
@@ -45,6 +52,7 @@ function PdfPerfilModal({
     try {
       await generarPerfilPDF(
         {
+          version,
           jugador,
           dorsal,
           totales,
@@ -67,7 +75,8 @@ function PdfPerfilModal({
     }
   }
 
-  const algunaSeleccionada = Object.values(secciones).some(Boolean)
+  const esSalud = (clave) => SALUD.includes(clave)
+  const algunaSeleccionada = OPCIONES.some((o) => secciones[o.clave] && (version === 'completa' || !esSalud(o.clave)))
 
   return (
     <div
@@ -86,21 +95,47 @@ function PdfPerfilModal({
         <p className="text-xs mb-4" style={{ color: "var(--ui-compartido-secundario)" }}>
           {jugador.apellido}, {jugador.nombre} — elegí qué incluir
         </p>
+        <fieldset className="mb-4">
+          <legend className="text-xs mb-2" style={{ color: "var(--ui-compartido-secundario)" }}>Versión</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {VERSIONES.map((v) => (
+              <label
+                key={v.valor}
+                className="flex flex-col gap-0.5 text-sm cursor-pointer p-2.5 rounded-xl"
+                style={{
+                  color: "var(--ui-compartido-texto)",
+                  border: `1px solid ${version === v.valor ? P.primario : "var(--ui-compartido-borde)"}`,
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <input type="radio" name="version-pdf" value={v.valor} checked={version === v.valor} onChange={() => setVersion(v.valor)} />
+                  <strong>{v.label}</strong>
+                </span>
+                <span className="text-xs" style={{ color: "var(--ui-compartido-secundario)" }}>{v.detalle}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="space-y-2 mb-6">
-          {OPCIONES.map((o) => (
-            <label
-              key={o.clave}
-              className="flex items-center gap-2.5 text-sm cursor-pointer p-2 rounded-lg hover:opacity-90"
-              style={{ color: "var(--ui-compartido-texto)" }}
-            >
-              <input
-                type="checkbox"
-                checked={!!secciones[o.clave]}
-                onChange={() => toggle(o.clave)}
-              />
-              {o.label}
-            </label>
-          ))}
+          {OPCIONES.map((o) => {
+            const bloqueada = version !== 'completa' && esSalud(o.clave)
+            return (
+              <label
+                key={o.clave}
+                className="flex items-center gap-2.5 text-sm cursor-pointer p-2 rounded-lg hover:opacity-90"
+                style={{ color: "var(--ui-compartido-texto)", opacity: bloqueada ? 0.55 : 1 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={!bloqueada && !!secciones[o.clave]}
+                  disabled={bloqueada}
+                  onChange={() => toggle(o.clave)}
+                />
+                {o.label}
+                {bloqueada && <span className="text-xs" style={{ color: "var(--ui-compartido-secundario)" }}>(solo en la completa)</span>}
+              </label>
+            )
+          })}
         </div>
         <div className="flex gap-2">
           <button

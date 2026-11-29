@@ -235,6 +235,8 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     if (nuevoTitulo) tituloActual = nuevoTitulo
     encabezado()
   }
+  // Título del encabezado para las páginas que vengan (la actual no cambia).
+  p.cambiarTitulo = (nuevoTitulo) => { tituloActual = nuevoTitulo }
   // Asegura lugar para `altoNecesario`; si no entra, pasa a otra página y devuelve true.
   p.espacio = (altoNecesario) => {
     if (p.y + altoNecesario > alto() - MEDIDAS.reservaPie) { p.nuevaPagina(); return true }

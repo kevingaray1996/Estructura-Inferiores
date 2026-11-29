@@ -58,7 +58,12 @@ información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Ba
    línea, con dorsal, estado y minutos/goles. Citación: una hoja con titulares, cancha, suplentes y cuerpo técnico; la
    imagen usa los colores y la letra del club. Estadísticas: líderes, G+A cada 90 (con 180 minutos o más) y total.
    Asistencia: porcentaje como en el perfil, orden de menor a mayor y grilla día por día.
-3. Perfil de la jugadora (versiones deportiva y completa, con las comparaciones de Rendimiento).
+3. Perfil de la jugadora (versiones deportiva y completa, con las comparaciones de Rendimiento). **Hecha:** qué muestra
+   en `src/utils/pdf/contenidoPerfil.js` (tests `tests/pdfPerfil.test.mjs`). El cartel elige la versión (arranca en la
+   deportiva y ahí bloquea salud). Comparaciones del video sobre los partidos analizados de la temporada; «cada 90
+   minutos» sobre los analizados que jugó cada una (el cálculo de la app no da la tasa si falta un partido). «Dónde se
+   destaca»: tercio de arriba de la categoría; «más margen»: tercio de abajo. El mapa usa las coordenadas como se
+   cargaron (la dirección de ataque no está normalizada, igual que en la pantalla).
 4. Evaluaciones e Informes automáticos.
 5. Informe de partido: portada, encabezado y pie.
 

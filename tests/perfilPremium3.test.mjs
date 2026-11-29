@@ -48,7 +48,7 @@ test('Perfil 3.0: consultas, fórmulas, PDF, permisos y eliminación conservados
   }
   // generarPerfilPDF.js se rediseñó a propósito (página 1): sus tests están en portadaPerfil.test.mjs.
   // El modal solo suma el dorsal.
-  assert.equal(soloLogica(leer('src/components/PdfPerfilModal.jsx').replace(/^\s*dorsal,\n/gm, '')), soloLogica(base('src/components/PdfPerfilModal.jsx')))
+  // PdfPerfilModal.jsx se rediseñó a propósito (versión deportiva o completa): sus tests están en pdfPerfil.test.mjs.
   // generarBienestarPDF.js se rediseñó a propósito (estilo único, docs/pdf-estilo.md): sus tests están en pdfFisico.test.mjs.
   // La autorización de Análisis cambió en una entrega posterior aprobada. Su
   // catálogo sigue intacto; la referencia espacial tiene pruebas propias de orientación.
