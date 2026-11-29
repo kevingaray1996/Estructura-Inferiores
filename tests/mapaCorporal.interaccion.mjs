@@ -97,7 +97,7 @@ test('Mapa: SVG, formulario, guardado, historial, resolución, conflictos y acce
     await click(boton('Guardar cambios'))
     assert.equal(fichas[0].recuperado,true)
     assert.equal(fichas[0].fecha_resolucion,fechaInicio)
-    assert.equal(derecha(document.querySelector('svg')).getAttribute('fill'),'#A78BFA')
+    assert.equal(derecha(document.querySelector('svg')).getAttribute('fill'),'var(--ui-texto)')
     assert.match(texto(),/Resuelta el/)
     assert.equal(fichas.length,1,'Resolver nunca elimina el registro')
     await click(boton('Ampliar espalda'))

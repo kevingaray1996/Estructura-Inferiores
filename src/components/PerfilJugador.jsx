@@ -513,7 +513,8 @@ function PerfilJugador({
   const puedeWellness = puedeConsultarCategoria
   const puedeFisico = puedeConsultarCategoria && perfil?.rol !== 'medico'
   const puedeMedico = puedeVerMedicos(perfil)
-  const areasVisibles = disciplinas.filter(d => d.nombre === 'Kinesiología / Médica' ? puedeMedico : d.nombre === 'Videoanálisis' ? ['coordinacion','tecnico','preparador_fisico'].includes(perfil?.rol) : true)
+  // Nutrición (peso y altura) la ven los mismos roles que Médicos.
+  const areasVisibles = disciplinas.filter(d => d.nombre === 'Kinesiología / Médica' || d.nombre === 'Nutrición' ? puedeMedico : d.nombre === 'Videoanálisis' ? ['coordinacion','tecnico','preparador_fisico'].includes(perfil?.rol) : true)
     .map(d => {
       const fuente = d.nombre === 'Kinesiología / Médica' ? fuentes.medicas : d.nombre === 'Videoanálisis' ? fuentes.videos : null
       return fuente?.error ? { ...d, resumen: estadoErrorPerfil(fuente.error) === 'denegado' ? 'Acceso denegado a esta fuente' : 'No se pudo consultar esta fuente', detalle: null } : d

@@ -6,7 +6,6 @@ export const VISIBILIDAD_SECCIONES = Object.freeze({
   seleccion: false,
   contratos: false,
   psicologia: false,
-  nutricion: false,
 })
 
 export const esSeccionVisible = id => VISIBILIDAD_SECCIONES[id] !== false

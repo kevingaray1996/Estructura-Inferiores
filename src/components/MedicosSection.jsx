@@ -6,7 +6,7 @@ import CategoriaFiltro from './CategoriaFiltro'
 import SelectorMedicos from './SelectorMedicos'
 import MapaCorporal from './MapaCorporal'
 import CamposIncidenciaCorporal from './CamposIncidenciaCorporal'
-import { ESTADOS_CORPORALES, LADOS_CORPORALES, colorZona, fichasZona, nombreZona, puedeVerMedicos, ubicacionFicha, validarIncidencia } from '../utils/mapaCorporal'
+import { ESTADOS_CORPORALES, LADOS_CORPORALES, cambioDisponibilidad, coincideBusqueda, colorZona, detalleDisponibilidad, fichasZona, nombreTipo, nombreZona, otrasActivas, puedeCambiarDisponibilidad, puedeVerMedicos, ubicacionFicha, validarIncidencia } from '../utils/mapaCorporal'
 import { fechaCorta, fechaLarga } from '../utils/formatoFecha'
 import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import FranjaNumeros from './ui/FranjaNumeros'
@@ -17,8 +17,13 @@ const incidenciaVacia = { zona_corporal: '', lateralidad: 'derecha', tipo_incide
 
 const estadoConfig = {
   disponible: { color: COLORES.exito, label: 'Disponible' },
-  lesionado: { color: COLORES.acento, label: 'Lesionado' },
+  lesionado: { color: COLORES.acento, label: 'Lesionada' },
 }
+
+// Botones de texto (Editar / Borrar) con tamaño cómodo para tocar con el dedo.
+const botonChico = { minHeight: 40, minWidth: 64, backgroundColor: COLORES.fondoPagina, border: `1px solid ${COLORES.borde}` }
+
+const MENSAJE_SIN_PERMISO_ESTADO = 'Tu usuario no puede cambiar el estado de la jugadora. Pedíselo a Coordinación.'
 
 function iniciales(nombre, apellido) {
   return `${nombre?.[0] || ''}${apellido?.[0] || ''}`.toUpperCase()
@@ -34,6 +39,8 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
   const solicitudFicha = useRef(0)
   const guardadoEnCurso = useRef(false)
   const esPreparador = perfil.rol === 'preparador_fisico'
+  const puedeCambiarEstado = puedeCambiarDisponibilidad(perfil)
+  const [noDisponible, setNoDisponible] = useState(false)
   const [jugadores, setJugadores] = useState([])
   const [idsConHistorial, setIdsConHistorial] = useState(new Set())
   const [todasLasFichas, setTodasLasFichas] = useState([])
@@ -71,6 +78,15 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     if (fallo) { setFalloLecturaFicha(true); setError('No se pudo consultar el historial. Volvé a abrir la ficha.'); return }
     setFichas(data || [])
   }, [])
+
+  // Cambia el estado de la jugadora y confirma que la base lo guardó (si RLS no deja, no devuelve filas).
+  async function guardarEstadoJugadora(id, cambio) {
+    const { data, error: fallo } = await supabase.from('jugadores').update(cambio).eq('id', id).select('id')
+    if (fallo) throw fallo
+    if (!data?.length) throw Error(MENSAJE_SIN_PERMISO_ESTADO)
+    setJugadorSeleccionado((prev) => (prev?.id === id ? { ...prev, ...cambio } : prev))
+    setJugadores((prev) => prev.map((j) => (j.id === id ? { ...j, ...cambio } : j)))
+  }
 
   const abrirJugador = useCallback(
     (j) => {
@@ -128,6 +144,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
   function abrirNuevoRegistro(zona = null) {
     setError('')
+    setNoDisponible(jugadorSeleccionado?.estado === 'lesionado')
     setIncidencia({ ...incidenciaVacia, zona_corporal: zona?.zona || '', lateralidad: zona?.lado || 'derecha' })
     setFichaEditando(null)
     setFecha(obtenerFechaHoy())
@@ -141,6 +158,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
   function abrirEditarRegistro(f) {
     setError('')
+    setNoDisponible(jugadorSeleccionado?.estado === 'lesionado')
     const u = ubicacionFicha(f)
     setIncidencia({ ...incidenciaVacia, zona_corporal: u?.zona || '', lateralidad: u?.lado || 'derecha', tipo_incidencia: f.tipo_incidencia || 'lesion_informada', estado_seguimiento: f.estado_seguimiento || (f.recuperado ? 'resuelta' : 'seguimiento'), fecha_resolucion: f.fecha_resolucion || '' })
     setFichaEditando(f)
@@ -194,22 +212,15 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
       })
       if (fallo) throw fallo
     }
-    // Los nuevos seguimientos no diagnostican ni habilitan/bloquean jugadoras.
-    if (!estructurada) {
-    const nuevoEstado = recuperado ? 'disponible' : 'lesionado'
-    const nuevoDetalle = recuperado ? null : descripcion || 'Lesión'
-
-    await supabase
-      .from('jugadores')
-      .update({ estado: nuevoEstado, estado_detalle: nuevoDetalle })
-      .eq('id', jugadorSeleccionado.id)
-
-    setJugadorSeleccionado((prev) => ({ ...prev, estado: nuevoEstado, estado_detalle: nuevoDetalle }))
-    setJugadores((prev) =>
-      prev.map((j) =>
-        j.id === jugadorSeleccionado.id ? { ...j, estado: nuevoEstado, estado_detalle: nuevoDetalle } : j
-      )
-    )
+    // El registro ya quedó guardado. En el mapa, el estado de la jugadora cambia solo si lo eligió Coordinación
+    // («No puede entrenar ni jugar»); si la base no deja cambiarlo, se avisa sin perder el registro.
+    let avisoEstado = ''
+    const cambio = estructurada
+      ? (puedeCambiarEstado ? cambioDisponibilidad({ estadoActual: jugadorSeleccionado.estado, noDisponible, detalle: detalleDisponibilidad({ ...incidencia, descripcion }) }) : null)
+      : { estado: recuperado ? 'disponible' : 'lesionado', estado_detalle: recuperado ? null : descripcion || 'Lesión' }
+    if (cambio) {
+      try { await guardarEstadoJugadora(jugadorSeleccionado.id, cambio) }
+      catch (fallo) { avisoEstado = `El registro se guardó, pero no se pudo cambiar el estado de la jugadora. ${fallo?.message === MENSAJE_SIN_PERMISO_ESTADO ? MENSAJE_SIN_PERMISO_ESTADO : 'Revisá la conexión y volvé a intentarlo.'}` }
     }
     setIdsConHistorial((prev) => new Set(prev).add(jugadorSeleccionado.id))
 
@@ -224,6 +235,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     setFichaEditando(null)
     cargarFichas(jugadorSeleccionado.id)
     refrescarTodasLasFichas()
+    if (avisoEstado) setError(avisoEstado)
     } catch (fallo) {
       setError(fallo?.code === '42501' ? 'No tenés permiso para guardar este registro.' : fallo?.message || 'No se pudo guardar. Revisá la conexión antes de reintentar.')
     } finally { guardadoEnCurso.current = false; setGuardando(false) }
@@ -234,20 +246,18 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     const quien = jugadorSeleccionado ? ` de ${jugadorSeleccionado.apellido}, ${jugadorSeleccionado.nombre}` : ''
     const confirmar = window.confirm(`¿Eliminar el registro médico${f?.fecha ? ` del ${fechaLarga(f.fecha)}` : ''}${quien}? No se puede deshacer.`)
     if (!confirmar) return
-    await supabase.from('fichas_medicas').delete().eq('id', fichaId)
+    setError('')
+    const { data, error: fallo } = await supabase.from('fichas_medicas').delete().eq('id', fichaId).select('id')
+    if (fallo || !data?.length) {
+      setError(fallo && fallo.code !== '42501' ? 'No se pudo borrar. Revisá la conexión y volvé a intentarlo.' : 'No se pudo borrar: tu usuario no tiene permiso o el registro ya no existe.')
+      cargarFichas(jugadorSeleccionado.id)
+      return
+    }
 
     const quedanActivas = fichas.some((f) => f.id !== fichaId && !f.recuperado)
-    if (!quedanActivas && jugadorSeleccionado.estado === 'lesionado') {
-      await supabase
-        .from('jugadores')
-        .update({ estado: 'disponible', estado_detalle: null })
-        .eq('id', jugadorSeleccionado.id)
-      setJugadorSeleccionado((prev) => ({ ...prev, estado: 'disponible', estado_detalle: null }))
-      setJugadores((prev) =>
-        prev.map((j) =>
-          j.id === jugadorSeleccionado.id ? { ...j, estado: 'disponible', estado_detalle: null } : j
-        )
-      )
+    if (!quedanActivas && jugadorSeleccionado.estado === 'lesionado' && puedeCambiarEstado) {
+      try { await guardarEstadoJugadora(jugadorSeleccionado.id, { estado: 'disponible', estado_detalle: null }) }
+      catch { setError('Se borró el registro, pero no se pudo marcar a la jugadora como disponible. Probá con «Marcar como disponible».') }
     }
 
     cargarFichas(jugadorSeleccionado.id)
@@ -256,25 +266,24 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
   async function handleMarcarDisponible() {
     setGuardandoEstado(true)
-    await supabase
-      .from('jugadores')
-      .update({ estado: 'disponible', estado_detalle: null })
-      .eq('id', jugadorSeleccionado.id)
+    setError('')
+    try {
+      await guardarEstadoJugadora(jugadorSeleccionado.id, { estado: 'disponible', estado_detalle: null })
+    } catch (fallo) {
+      setGuardandoEstado(false)
+      setError(fallo?.message === MENSAJE_SIN_PERMISO_ESTADO ? MENSAJE_SIN_PERMISO_ESTADO : 'No se pudo marcar como disponible. Revisá la conexión y volvé a intentarlo.')
+      return
+    }
     let resolver = supabase
       .from('fichas_medicas')
       .update({ recuperado: true })
       .eq('jugador_id', jugadorSeleccionado.id)
       .eq('recuperado', false)
     if (mapaDisponible) resolver = resolver.is('zona_corporal', null)
-    await resolver
+    const { error: falloResolver } = await resolver
 
     setGuardandoEstado(false)
-    setJugadorSeleccionado((prev) => ({ ...prev, estado: 'disponible', estado_detalle: null }))
-    setJugadores((prev) =>
-      prev.map((j) =>
-        j.id === jugadorSeleccionado.id ? { ...j, estado: 'disponible', estado_detalle: null } : j
-      )
-    )
+    if (falloResolver) setError('La jugadora quedó disponible, pero no se pudieron cerrar los registros anteriores. Editalos desde el historial.')
     cargarFichas(jugadorSeleccionado.id)
     refrescarTodasLasFichas()
   }
@@ -301,7 +310,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
   const resultadosLesion = busquedaLesion
     ? todasLasFichas
-        .filter((f) => (f.descripcion || '').toLowerCase().includes(busquedaLesion.toLowerCase()))
+        .filter((f) => coincideBusqueda(f, busquedaLesion))
         .map((f) => ({ ficha: f, jugador: jugadores.find((j) => j.id === f.jugador_id) }))
         .filter((r) => r.jugador)
         .sort((a, b) => (b.ficha.fecha || '').localeCompare(a.ficha.fecha || ''))
@@ -355,7 +364,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
           <div className="p-4 rounded-xl mb-6" style={{ backgroundColor: COLORES.fondoTarjeta, borderTop: `3px solid ${COLORES.acento}`, borderLeft: `1px solid ${COLORES.borde}`, borderRight: `1px solid ${COLORES.borde}`, borderBottom: `1px solid ${COLORES.borde}` }}>
             <p className="text-xs uppercase tracking-wide mb-3" style={{ color: COLORES.textoMuted }}>
-              Estado del jugador
+              Estado de la jugadora
             </p>
             <div className="flex items-center justify-between gap-3">
               <span
@@ -368,7 +377,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               >
                 {estadoActual.label}
               </span>
-              {!esPreparador && jugadorSeleccionado.estado === 'lesionado' && (
+              {puedeCambiarEstado && jugadorSeleccionado.estado === 'lesionado' && (
                 <button
                   onClick={handleMarcarDisponible}
                   disabled={guardandoEstado}
@@ -380,7 +389,8 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               )}
             </div>
             <p className="text-xs mt-2" style={{ color: COLORES.textoMuted }}>
-              Los seguimientos del mapa no cambian la disponibilidad deportiva ni constituyen un alta médica.
+              {jugadorSeleccionado.estado === 'lesionado' && jugadorSeleccionado.estado_detalle ? `${jugadorSeleccionado.estado_detalle}. ` : ''}
+              Este estado es el que ven Inicio, Hoy, Plantel y Convocatoria. {puedeCambiarEstado ? 'Se cambia al cargar un registro («No puede entrenar ni jugar») o con «Marcar como disponible».' : 'Solo Coordinación puede cambiarlo.'}
             </p>
           </div>
 
@@ -410,7 +420,26 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             <div className="space-y-3 mb-6 p-4 rounded-xl" style={{ backgroundColor: COLORES.fondoTarjeta, borderTop: `3px solid ${COLORES.acento}`, borderLeft: `1px solid ${COLORES.borde}`, borderRight: `1px solid ${COLORES.borde}`, borderBottom: `1px solid ${COLORES.borde}` }}>
               <fieldset disabled={guardando} className="space-y-3">
               <p className="text-sm" style={{ color: COLORES.texto }}>{jugadorSeleccionado.apellido}, {jugadorSeleccionado.nombre}</p>
-              {mapaDisponible && <CamposIncidenciaCorporal valor={incidencia} onChange={setIncidencia} disabled={guardando} />}
+              {mapaDisponible && <CamposIncidenciaCorporal valor={incidencia} disabled={guardando} onChange={(nueva) => {
+                // Al pasar a «Lesión informada» se sugiere que no juegue; Coordinación lo puede destildar.
+                if (nueva.tipo_incidencia === 'lesion_informada' && incidencia.tipo_incidencia !== 'lesion_informada') setNoDisponible(true)
+                setIncidencia(nueva)
+              }} />}
+              {mapaDisponible && incidencia.zona_corporal && (puedeCambiarEstado ? (
+                <div className="p-3 rounded-xl" style={{ backgroundColor: COLORES.fondoPagina, border: `1px solid ${noDisponible ? COLORES.peligro : COLORES.borde}` }}>
+                  <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: COLORES.texto, minHeight: 32 }}>
+                    <input type="checkbox" className="mt-1" checked={noDisponible} onChange={(e) => setNoDisponible(e.target.checked)} />
+                    <span><strong>No puede entrenar ni jugar</strong><br />
+                      <span className="text-xs" style={{ color: COLORES.textoSecundario }}>La marca como Lesionada en Inicio, Hoy, Plantel y Convocatoria. Destildalo cuando ya pueda volver.</span>
+                    </span>
+                  </label>
+                  {noDisponible && incidencia.estado_seguimiento === 'resuelta' && otrasActivas(fichas, fichaEditando?.id).length === 0 && (
+                    <p className="text-xs mt-2" style={{ color: textoGestion(COLORES.acento) }}>Esta situación queda resuelta y no le quedan otras activas: ¿ya puede volver? Si es así, destildá la opción.</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs" style={{ color: COLORES.textoSecundario }}>Este registro no cambia si la jugadora puede jugar: eso lo marca Coordinación.</p>
+              ))}
               {fichaEditando && (
                 <p className="text-xs" style={{ color: COLORES.textoSecundario }}>
                   Editando registro del {fechaLarga(fichaEditando.fecha)}
@@ -484,9 +513,9 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
           <div className="space-y-2">
             {(seleccionZona ? fichasZona(fichas, seleccionZona.zona, seleccionZona.lado) : fichas).map((f) => (
               <div key={f.id} className="p-3.5 rounded-xl" style={{ backgroundColor: COLORES.fondoTarjeta, borderTop: `3px solid ${COLORES.acento}`, borderLeft: `1px solid ${COLORES.borde}`, borderRight: `1px solid ${COLORES.borde}`, borderBottom: `1px solid ${COLORES.borde}` }}>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <p className="text-xs font-mono" style={{ color: COLORES.textoSecundario }}>{fechaLarga(f.fecha)}</p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {f.tiempo_recuperacion && (
                       <span
                         className="text-xs font-mono px-2 py-0.5 rounded-full"
@@ -508,24 +537,26 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
                       aria-label={`Editar registro del ${fechaLarga(f.fecha)}`}
                       disabled={guardando || cargandoFicha || (esPreparador && !mapaDisponible)}
                       onClick={() => abrirEditarRegistro(f)}
-                      className="text-xs px-2 py-0.5 rounded-full hover:opacity-80"
-                      style={{ backgroundColor: COLORES.fondoPagina, color: COLORES.textoSecundario }}
+                      className="text-xs font-medium px-3 rounded-xl hover:opacity-80"
+                      style={{ ...botonChico, color: COLORES.texto }}
                     >
-                      ✏️
+                      Editar
                     </button>
                     {!f.zona_corporal && !esPreparador && <button
                       onClick={() => handleEliminarFicha(f.id)}
-                      className="text-xs px-2 py-0.5 rounded-full hover:opacity-80"
-                      style={{ backgroundColor: COLORES.fondoPagina, color: COLORES.peligro }}
+                      disabled={guardando}
+                      aria-label={`Borrar registro del ${fechaLarga(f.fecha)}`}
+                      className="text-xs font-medium px-3 rounded-xl hover:opacity-80"
+                      style={{ ...botonChico, color: COLORES.peligro }}
                     >
-                      🗑
+                      Borrar
                     </button>}
                   </div>
                 </div>
                 <p className="text-sm" style={{ color: COLORES.texto }}>{f.descripcion}</p>
                 <p className="text-xs mt-2" style={{ color: COLORES.textoSecundario }}>
                   {ubicacionFicha(f) ? `${nombreZona(ubicacionFicha(f).zona)} · ${LADOS_CORPORALES[ubicacionFicha(f).lado]}${ubicacionFicha(f).inferida ? ' (asociación por descripción exacta; confirmar al editar)' : ''}` : 'Zona sin clasificar: editar para ubicarla, sin interpretar el diagnóstico.'}
-                  {' · '}{f.tipo_incidencia === 'molestia' ? 'Molestia' : f.tipo_incidencia === 'lesion_informada' ? 'Lesión informada' : 'Registro anterior'}
+                  {' · '}{nombreTipo(f.tipo_incidencia)}
                   {' · '}{ESTADOS_CORPORALES[f.estado_seguimiento] || (f.recuperado ? 'Resuelta' : 'En seguimiento')}
                   {f.fecha_resolucion && ` · Resuelta el ${fechaCorta(f.fecha_resolucion) || f.fecha_resolucion}`}
                 </p>
@@ -562,18 +593,18 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
         {error && <p role="alert" className="mb-4" style={{ color: COLORES.peligro }}>{error}</p>}
         <EncabezadoSeccion eyebrow="Cuerpo médico" eyebrowResaltado="Fichas y seguimiento" titulo="Médicos"
           acciones={<Boton variante={mostrarAgregar ? 'secundario' : 'principal'} onClick={() => setMostrarAgregar((v) => !v)} aria-expanded={mostrarAgregar}>
-            {mostrarAgregar ? 'Cancelar' : '+ Agregar jugador'}
+            {mostrarAgregar ? 'Cancelar' : '+ Abrir ficha de una jugadora'}
           </Boton>} />
         <FranjaNumeros etiqueta="Estado médico del filtro" items={[
           { etiqueta: 'Plantel', valor: filtrados.length },
-          { etiqueta: 'Lesionados', valor: lesionados.length },
-          { etiqueta: 'Recuperados', valor: recuperados.length },
+          { etiqueta: 'Lesionadas', valor: lesionados.length },
+          { etiqueta: 'Con historial', valor: recuperados.length },
         ]} />
 
         {mostrarAgregar && (
           <div className="p-4 rounded-xl mb-6 space-y-3" style={{ backgroundColor: COLORES.fondoTarjeta, borderTop: `3px solid ${COLORES.acento}`, borderLeft: `1px solid ${COLORES.borde}`, borderRight: `1px solid ${COLORES.borde}`, borderBottom: `1px solid ${COLORES.borde}` }}>
             <p className="text-xs uppercase tracking-wide" style={{ color: COLORES.textoMuted }}>
-              Elegí categoría y jugador para abrir su ficha médica
+              Elegí categoría y jugadora para abrir su ficha médica
             </p>
             <div className="grid sm:grid-cols-2 gap-3">
               <SelectorMedicos label="Categoría de la jugadora"
@@ -586,7 +617,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               <SelectorMedicos label="Jugadora"
                 value={jugadorAgregarId}
                 onChange={setJugadorAgregarId}
-                options={[{ value: '', label: 'Seleccionar jugador...' }, ...jugadoresParaAgregar.map(j => ({ value: j.id, label: `${j.apellido}, ${j.nombre}` }))]} />
+                options={[{ value: '', label: 'Seleccionar jugadora...' }, ...jugadoresParaAgregar.map(j => ({ value: j.id, label: `${j.apellido}, ${j.nombre}` }))]} />
             </div>
             <button
               onClick={irAAgregar}
@@ -613,7 +644,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             const activas = todasLasFichas.filter(f => f.jugador_id === j.id && !f.recuperado).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
             return <button key={j.id} type="button" className="block text-left w-full py-3 border-b" style={{ borderColor: COLORES.borde }} onClick={() => abrirJugador(j)}>
               <strong>{j.apellido}, {j.nombre}</strong>
-              {activas.map(f => { const u = ubicacionFicha(f); return <span key={f.id} className="block text-xs mt-1" style={{ color: COLORES.textoSecundario }}><span aria-hidden="true" style={{ color: u ? colorZona([f], u.zona, u.lado) : COLORES.textoSecundario }}>● </span>{f.tipo_incidencia === 'molestia' ? 'Molestia' : f.tipo_incidencia ? 'Lesión informada' : 'Registro anterior'} · {u ? `${nombreZona(u.zona)} (${LADOS_CORPORALES[u.lado]})` : 'Sin clasificar'} · {fechaCorta(f.fecha)} · {ESTADOS_CORPORALES[f.estado_seguimiento] || 'En seguimiento'}</span> })}
+              {activas.map(f => { const u = ubicacionFicha(f); return <span key={f.id} className="block text-xs mt-1" style={{ color: COLORES.textoSecundario }}><span aria-hidden="true" style={{ color: u ? colorZona([f], u.zona, u.lado) : COLORES.textoSecundario }}>● </span>{nombreTipo(f.tipo_incidencia)} · {u ? `${nombreZona(u.zona)} (${LADOS_CORPORALES[u.lado]})` : 'Sin clasificar'} · {fechaCorta(f.fecha)} · {ESTADOS_CORPORALES[f.estado_seguimiento] || 'En seguimiento'}</span> })}
             </button>
           })}
           {!filtrados.some(j => todasLasFichas.some(f => f.jugador_id === j.id && !f.recuperado)) && <EstadoVacio mensaje="Sin situaciones activas." />}
@@ -621,7 +652,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
         <input
           type="text"
-          placeholder="🔍 Buscar en diagnósticos (ej: desgarro, esguince)..."
+          placeholder="🔍 Buscar por observaciones, zona o tipo (ej: rodilla, esguince, molestia)..."
           value={busquedaLesion}
           onChange={(e) => setBusquedaLesion(e.target.value)}
           className="w-full p-2.5 rounded-xl ui-control outline-none text-sm mb-6"
@@ -662,13 +693,13 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
                 <p className="text-sm" style={{ color: COLORES.textoSecundario }}>{ficha.descripcion}</p>
               </div>
             ))}
-            {resultadosLesion.length === 0 && <EstadoVacio mensaje={`Sin diagnósticos con "${busquedaLesion}".`} />}
+            {resultadosLesion.length === 0 && <EstadoVacio mensaje={`Sin registros con "${busquedaLesion}".`} />}
           </div>
         ) : (
           <>
             {[
-          { titulo: 'Lesionados', icono: '🟡', color: COLORES.acento, lista: lesionados },
-          { titulo: 'Recuperados', icono: '🟢', color: COLORES.exito, lista: recuperados },
+          { titulo: 'Lesionadas', icono: '🟡', color: COLORES.acento, lista: lesionados },
+          { titulo: 'Disponibles con historial médico', icono: '🟢', color: COLORES.exito, lista: recuperados },
         ].map(
           (grupo) =>
             grupo.lista.length > 0 && (
@@ -712,7 +743,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             )
         )}
 
-            {lesionados.length === 0 && recuperados.length === 0 && <EstadoVacio mensaje="Sin lesionados ni historial médico." />}
+            {lesionados.length === 0 && recuperados.length === 0 && <EstadoVacio mensaje="Sin lesionadas ni historial médico." />}
           </>
         )}
       </div>

@@ -20,6 +20,6 @@ export default function CamposIncidenciaCorporal({ valor, onChange, disabled }) 
     {valor.estado_seguimiento === 'resuelta' && <label className="block text-sm">Fecha de resolución
       <input type="date" className="w-full p-2.5 rounded-xl ui-control outline-none" value={valor.fecha_resolucion} onChange={e => cambiar('fecha_resolucion', e.target.value)} />
     </label>}
-    <p className="text-xs" style={{ color: 'var(--ui-texto-secundario)' }}>Resolver el seguimiento no constituye un alta médica ni cambia la disponibilidad deportiva.</p>
+    <p className="text-xs" style={{ color: 'var(--ui-texto-secundario)' }}>Resolver el seguimiento no es un alta médica. Si la jugadora puede jugar o no se marca aparte, con «No puede entrenar ni jugar».</p>
   </fieldset>
 }

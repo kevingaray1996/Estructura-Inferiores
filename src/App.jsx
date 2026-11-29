@@ -313,6 +313,7 @@ function App() {
 
       {seccion === 'nutricion' && (
         <NutricionSection
+          perfil={perfil}
           jugadorInicialId={jugadorParaNutricion}
           onConsumirJugadorInicial={consumirJugadorParaNutricion}
         />

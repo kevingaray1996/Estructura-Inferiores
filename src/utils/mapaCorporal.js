@@ -14,8 +14,39 @@ export const ZONAS_CORPORALES = [
 export const ESTADOS_CORPORALES = { seguimiento: 'En seguimiento', derivada: 'Derivada a evaluación profesional', resuelta: 'Resuelta' }
 export const LADOS_CORPORALES = { derecha: 'Derecha', izquierda: 'Izquierda', ambos: 'Ambos lados', central: 'Zona central' }
 export const CENTRALES = ['cuello', 'pecho', 'abdomen', 'espalda_alta', 'lumbar']
-export const COLORES_CORPORALES = { lesion: '#DC2626', seguimiento: '#F2C230', antecedente: '#A78BFA', sin_registros: '#94A3B8' }
+// Rojo y amarillo son el semáforo; el antecedente resuelto usa el color del texto (negro o blanco según el tema),
+// para no salir de los colores del club.
+export const COLORES_CORPORALES = { lesion: '#DC2626', seguimiento: '#F2C230', antecedente: 'var(--ui-texto)', sin_registros: '#94A3B8' }
 export const puedeVerMedicos = (perfil) => ['coordinacion', 'medico', 'preparador_fisico'].includes(perfil?.rol)
+// En la base (RLS de jugadores) solo Coordinación puede cambiar el estado de una jugadora desde Médicos.
+export const puedeCambiarDisponibilidad = (perfil) => perfil?.rol === 'coordinacion'
+export const TIPOS_CORPORALES = { molestia: 'Molestia', lesion_informada: 'Lesión informada' }
+export const nombreTipo = (tipo) => TIPOS_CORPORALES[tipo] || 'Registro anterior'
+
+// Si guardar un registro del mapa cambia el estado de la jugadora en toda la app (Inicio, Hoy, Plantel,
+// Convocatoria). null = no cambia nada.
+export function cambioDisponibilidad({ estadoActual, noDisponible, detalle }) {
+  if (noDisponible && estadoActual !== 'lesionado') return { estado: 'lesionado', estado_detalle: detalle || 'Lesión' }
+  if (!noDisponible && estadoActual === 'lesionado') return { estado: 'disponible', estado_detalle: null }
+  return null
+}
+
+// Texto corto que acompaña a «Lesionada» en el resto de la app: zona, lado y observaciones.
+export function detalleDisponibilidad({ zona_corporal, lateralidad, descripcion }) {
+  const lugar = zona_corporal ? `${nombreZona(zona_corporal)}${lateralidad && lateralidad !== 'central' ? ` (${LADOS_CORPORALES[lateralidad]?.toLowerCase()})` : ''}` : ''
+  return [lugar, String(descripcion || '').trim()].filter(Boolean).join(' · ').slice(0, 120) || 'Lesión'
+}
+
+// Situaciones activas de la jugadora sin contar la que se está editando.
+export const otrasActivas = (fichas, idExcluido) => fichas.filter(f => f.id !== idExcluido && estadoFicha(f) !== 'antecedente')
+
+// Buscador de Médicos: observaciones, zona del cuerpo y tipo.
+export function coincideBusqueda(ficha, texto) {
+  const t = normalizar(texto)
+  if (!t) return true
+  const u = ubicacionFicha(ficha)
+  return [ficha.descripcion, u && nombreZona(u.zona), u && LADOS_CORPORALES[u.lado], nombreTipo(ficha.tipo_incidencia)].some(x => normalizar(x).includes(t))
+}
 export const nombreZona = (id) => ZONAS_CORPORALES.find(z => z.id === id)?.nombre || 'Sin clasificar'
 const normalizar = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const fechaValida = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && Number.isFinite(Date.parse(`${s}T12:00:00Z`)) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s

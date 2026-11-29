@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VISIBILIDAD_SECCIONES, esSeccionVisible, filtrarSeccionesVisibles, resolverSeccionVisible } from '../src/config/visibilidadSecciones.js'
 
-const ocultas = ['representantes', 'pensiones', 'seleccion', 'contratos', 'psicologia', 'nutricion']
-test('Visibilidad: solo seis secciones ocultas, sin eliminar otras ni mutar los menús originales', () => {
+const ocultas = ['representantes', 'pensiones', 'seleccion', 'contratos', 'psicologia']
+test('Visibilidad: solo cinco secciones ocultas (Nutrición vuelve a mostrarse), sin eliminar otras ni mutar los menús originales', () => {
   assert.deepEqual(Object.keys(VISIBILIDAD_SECCIONES).sort(), [...ocultas].sort())
   for (const id of ocultas) { assert.equal(esSeccionVisible(id), false); assert.equal(resolverSeccionVisible(id), 'inicio') }
   for (const id of ['inicio', 'plantel', 'medicos', 'analisis', 'video', 'partidos', 'fisico', 'evaluaciones', 'buscar', 'planificacion', 'asistencia']) {
     assert.equal(resolverSeccionVisible(id), id)
   }
-  const originales = [{id:'nutricion'},{id:'medicos'},{id:'contratos'},{id:'plantel'}]
+  const originales = [{id:'psicologia'},{id:'medicos'},{id:'contratos'},{id:'plantel'}]
   assert.deepEqual(filtrarSeccionesVisibles(originales,'id'),[originales[1],originales[3]])
   assert.equal(originales.length,4)
 })
@@ -28,7 +28,7 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
     transform(code,id){
       if(id.endsWith('/InicioSection.jsx'))return code
         .replace('const [cargando, setCargando] = useState(true)','const [cargando, setCargando] = useState(false)')
-        .replace('const [alertasRegistradas, setAlertas] = useState([])',`const [alertasRegistradas, setAlertas] = useState([{id:'oculta',seccion:'nutricion',texto:'ACCESO OCULTO',color:'#F2C230'},{id:'visible',seccion:'medicos',texto:'ACCESO MEDICO VISIBLE',color:'#F2C230'}])`)
+        .replace('const [alertasRegistradas, setAlertas] = useState([])',`const [alertasRegistradas, setAlertas] = useState([{id:'oculta',seccion:'psicologia',texto:'ACCESO OCULTO',color:'#F2C230'},{id:'visible',seccion:'medicos',texto:'ACCESO MEDICO VISIBLE',color:'#F2C230'}])`)
       if(id.endsWith('/PerfilJugador.jsx'))return code.replace('const [jugador, setJugador] = useState(null)',`const [jugador, setJugador] = useState(${JSON.stringify(jugadora)})`)
         .replace("useState({ id: null, estado: 'cargando', fuentes: {} })", "useState({ id: 'prueba', estado: 'listo', fuentes: {} })")
       if(id.endsWith('/App.jsx'))return code
@@ -42,7 +42,7 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
     const {ContextoApariencia}=await server.ssrLoadModule('/src/appearance/contextoApariencia.js')
     const render=(Componente,props={})=>renderToStaticMarkup(createElement(ContextoApariencia.Provider,{value:{preferencia:'oscuro',establecerPreferencia(){}}},createElement(Componente,props)))
     const {default:Layout}=await server.ssrLoadModule('/src/components/Layout.jsx')
-    const etiquetas=['Representantes','Pensión','Selección','Contratos','Psicología','Nutrición']
+    const etiquetas=['Representantes','Pensión','Selección','Contratos','Psicología']
     for(const rol of ['coordinacion','medico','preparador_fisico','tecnico']) {
       const html=render(Layout,{perfil:{rol},seccionActiva:'inicio',puedeAdministrarAnalisis:rol==='coordinacion'})
       const menu=html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/)[1]
@@ -53,6 +53,7 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
       if(rol !== 'medico') assert.ok(menu.indexOf('aria-label="Partidos"') < menu.indexOf('aria-label="Calendario"') && menu.indexOf('aria-label="Calendario"') < menu.indexOf('aria-label="Entrenamientos"'), `${rol}: orden del menú`)
       if(rol==='coordinacion')for(const nombre of ['Análisis','Médicos','Plantel','Biblioteca','Entrenamientos','Usuarios'])assert.ok(menu.includes(nombre),nombre)
       if(rol!=='coordinacion')assert.ok(!menu.includes('aria-label="Análisis"'))
+      assert.equal(menu.includes('Nutrición'), rol !== 'tecnico', `${rol}: Nutrición en el menú solo para los roles de Médicos`)
       assert.match(html,/aria-label="Abrir secciones"/)
     }
     assert.doesNotMatch(render(Layout,{perfil:{rol:'coordinacion'},seccionActiva:'inicio',puedeAdministrarAnalisis:false}),/aria-label="Análisis"/)
@@ -69,11 +70,11 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
     }
     const {default:Perfil}=await server.ssrLoadModule('/src/components/PerfilJugador.jsx')
     const perfil=render(Perfil,{perfil:{rol:'coordinacion'},jugadorId:'prueba'})
-    assert.doesNotMatch(perfil,/Nutrición|Psicología/)
+    assert.doesNotMatch(perfil,/Psicología/)
     assert.match(perfil,/Kinesiología \/ Médica/)
     assert.match(perfil,/Videoanálisis/)
     const {default:Buscador}=await server.ssrLoadModule('/src/components/BuscadorGlobal.jsx')
-    assert.doesNotMatch(render(Buscador),/Nutrición|Psicología|Representantes|Pensión|Contratos|Selección/)
+    assert.doesNotMatch(render(Buscador),/Psicología|Representantes|Pensión|Contratos|Selección/)
     const {default:App}=await server.ssrLoadModule('/src/App.jsx')
     for(const id of ocultas) {
       Object.defineProperty(globalThis,'__seccionAbiertaPrueba',{value:id,configurable:true})
