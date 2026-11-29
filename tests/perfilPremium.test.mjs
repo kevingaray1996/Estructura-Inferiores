@@ -35,7 +35,7 @@ test('Perfil Premium: generadores, diez opciones y datos PDF intactos', () => {
   // El modal solo suma el dorsal; fuera de eso, su lógica sigue igual.
   const sinDorsal = s => s.replace(/^\s*dorsal,\n/gm, '')
   assert.equal(soloLogica(sinDorsal(leer('src/components/PdfPerfilModal.jsx'))), soloLogica(anterior('src/components/PdfPerfilModal.jsx')), 'PdfPerfilModal')
-  assert.equal(soloLogica(leer('src/utils/generarBienestarPDF.js')), soloLogica(anterior('src/utils/generarBienestarPDF.js')), 'generarBienestarPDF')
+  // generarBienestarPDF.js se rediseñó a propósito (estilo único, docs/pdf-estilo.md): sus tests están en pdfFisico.test.mjs.
   const anteriorPerfil = anterior('src/components/PerfilJugador.jsx'), ahora = leer('src/components/PerfilJugador.jsx')
   const props = s => [...s.slice(s.indexOf('<PdfPerfilModal')).matchAll(/(\w+)=\{([\w]+)\}/g)].map(m => [m[1], m[2]])
   assert.deepEqual(props(ahora).filter(([clave]) => clave !== 'dorsal'), props(anteriorPerfil))

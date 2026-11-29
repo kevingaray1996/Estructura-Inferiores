@@ -49,7 +49,10 @@ información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Ba
 ## Etapas
 
 0. Base común (`estilo.js`, escudo achicado, tests `tests/pdfEstilo.test.mjs`). **Hecha.**
-1. Los 8 de Físico: Wellness, RPE, CMJ y Semáforo (de una jugadora y de la categoría).
+1. Los 8 de Físico: Wellness, RPE, CMJ y Semáforo (de una jugadora y de la categoría). **Hecha:** cada uno en una
+   página; qué muestran en `src/utils/pdf/contenidoFisico.js` (tests `tests/pdfFisico.test.mjs`). Las de la categoría
+   ordenan de más a menos urgente; cada estado lleva su regla al pie; el de carga muestra la escala del ACWR con
+   sus zonas; el de CMJ, el gráfico de todas las mediciones y las últimas 10 contra la anterior.
 2. Plantel, citación (y su imagen), estadísticas de la temporada y asistencia.
 3. Perfil de la jugadora (versiones deportiva y completa, con las comparaciones de Rendimiento).
 4. Evaluaciones e Informes automáticos.

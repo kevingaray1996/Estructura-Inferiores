@@ -4,7 +4,7 @@
 // con estas piezas y no dibuja encabezados ni pies propios.
 import { jsPDF } from 'jspdf'
 import { ESCUDO_URL, NOMBRE_CLUB_COMPLETO } from '../../config/club.js'
-import { cargarImagenReducidaDataURL } from './imagenes.js'
+import { cargarImagenCuadradaDataURL, cargarImagenReducidaDataURL } from './imagenes.js'
 
 // ---------- Colores (RGB para jsPDF; los mismos de src/appearance/apariencia.css) ----------
 export const COLOR = Object.freeze({
@@ -22,11 +22,17 @@ export const COLOR = Object.freeze({
   rojo: [204, 51, 51], // solo semáforo, alertas y tendencias
 })
 
-// Estados del semáforo: siempre punto de color + palabra (se entiende también impreso en blanco y negro).
+// Estados: siempre punto de color + palabra (se entiende también impreso en blanco y negro). Las palabras son las
+// mismas que usa la app en cada pantalla (niveles Normal/Moderado/Alerta; semáforo Verde/Amarillo/Rojo).
 export const ESTADOS = Object.freeze({
   bien: { texto: 'Bien', color: COLOR.verde },
   atencion: { texto: 'Atención', color: COLOR.amarillo },
   alerta: { texto: 'Alerta', color: COLOR.rojo },
+  normal: { texto: 'Normal', color: COLOR.verde },
+  moderado: { texto: 'Moderado', color: COLOR.amarillo },
+  verde: { texto: 'Verde', color: COLOR.verde },
+  amarillo: { texto: 'Amarillo', color: COLOR.amarillo },
+  rojo: { texto: 'Rojo', color: COLOR.rojo },
 })
 
 export const MEDIDAS = Object.freeze({ margen: 40, inicioContenido: 84, reservaPie: 48 })
@@ -110,6 +116,13 @@ export async function cargarRecursos() {
   return { letras, escudo }
 }
 
+// Foto de la jugadora (cuadrada, para el círculo). Con `opciones.recursos` (tests) no se baja nada y se usa
+// `opciones.foto` si viene.
+export async function cargarFoto(url, opciones = {}) {
+  if (opciones.recursos) return opciones.foto ?? null
+  return url ? cargarImagenCuadradaDataURL(url) : null
+}
+
 // ---------- El documento ----------
 // titulo: va en el encabezado; categoria: a la derecha del encabezado y en la portada;
 // orientacion: 'portrait' | 'landscape'; version: null | 'deportiva' | 'confidencial';
@@ -136,8 +149,16 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     try { doc.addImage(dataUrl, /^data:image\/png/i.test(dataUrl) ? 'PNG' : 'JPEG', x, y, w, h) } catch { /* sin imagen */ }
   }
 
+  // Una línea que no entra se corta con «…» (con la letra que esté puesta).
+  const recortar = (texto, maxAncho) => {
+    if (doc.getTextWidth(texto) <= maxAncho) return texto
+    let t = texto
+    while (t.length > 1 && doc.getTextWidth(`${t}…`) > maxAncho) t = t.slice(0, -1)
+    return `${t.trimEnd()}…`
+  }
+
   const p = {
-    doc, version, letra, relleno, trazo, imagen, conLetras,
+    doc, version, letra, relleno, trazo, imagen, conLetras, recortar,
     y: MEDIDAS.inicioContenido,
     margen: M,
     get ancho() { return ancho() },
@@ -220,9 +241,10 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     return false
   }
 
-  // Título de sección: barrita amarilla + mayúsculas; `nota` chica a la derecha.
-  p.seccion = (texto, nota = '') => {
-    p.espacio(70)
+  // Título de sección: barrita amarilla + mayúsculas; `nota` chica a la derecha. `reservar`: lugar que necesita
+  // lo que viene debajo (por ejemplo, un gráfico), para que el título no quede solo al pie de la página.
+  p.seccion = (texto, nota = '', reservar = 70) => {
+    p.espacio(Math.max(70, reservar + 30))
     if (p.y > MEDIDAS.inicioContenido) p.y += 14
     relleno(COLOR.amarillo); doc.rect(M, p.y - 12, 4, 15, 'F')
     letra('BarlowCondensed', 'bold', 14, COLOR.texto); doc.text(String(texto).toUpperCase(), M + 12, p.y, { charSpace: 0.4 })
@@ -260,10 +282,11 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     relleno(e.color); doc.circle(x + 4, y - 3.2, 4, 'F')
     letra('Barlow', 'semibold', 9, COLOR.texto); doc.text(e.texto, x + 13, y)
   }
-  // Tendencia: sube (el número subió; null = igual), bueno (verde) o malo (rojo), y el texto.
+  // Tendencia: sube (el número subió; null = igual); bueno: true (verde), false (rojo) o null (gris: el cambio
+  // no es ni bueno ni malo por sí solo, como el RPE); y el texto.
   p.tendencia = (x, y, { sube, bueno, texto }) => {
     if (sube === null || sube === undefined) { relleno(COLOR.gris); doc.rect(x, y - 4, 7, 2, 'F') } else {
-      relleno(bueno ? COLOR.verde : COLOR.rojo)
+      relleno(bueno === null || bueno === undefined ? COLOR.gris : bueno ? COLOR.verde : COLOR.rojo)
       if (sube) doc.triangle(x, y, x + 7, y, x + 3.5, y - 6, 'F')
       else doc.triangle(x, y - 6, x + 7, y - 6, x + 3.5, y, 'F')
     }
@@ -304,9 +327,15 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
         if (est) { relleno(est.color); doc.circle(vx + 6, y + (chica ? 33 : 39), 6, 'F'); vx += 18 }
         const valor = est && (t.valor === undefined || t.valor === null) ? est.texto : String(t.valor ?? '—')
         const vy = y + (chica ? 40 : 47)
-        letra('BarlowCondensed', 'bold', chica ? 22 : 27, COLOR.texto); doc.text(valor, vx, vy)
+        // El número se achica si no entra en la tarjeta (con su unidad al lado).
+        letra('Barlow', 'semibold', 10, COLOR.gris)
+        const anchoUnidad = t.unidad ? doc.getTextWidth(String(t.unidad)) + 4 : 0
+        let tam = chica ? 22 : 27
+        letra('BarlowCondensed', 'bold', tam, COLOR.texto)
+        while (tam > 14 && doc.getTextWidth(valor) + anchoUnidad > x + w - 11 - vx) { tam -= 1; letra('BarlowCondensed', 'bold', tam, COLOR.texto) }
+        doc.text(valor, vx, vy)
         if (t.unidad) { const a = doc.getTextWidth(valor); letra('Barlow', 'semibold', 10, COLOR.gris); doc.text(String(t.unidad), vx + a + 4, vy) }
-        if (t.nota) { letra('Barlow', 'normal', 8, COLOR.gris); doc.text(doc.splitTextToSize(String(t.nota), w - 22)[0] || '', x + 11, y + h - 11) }
+        if (t.nota) { letra('Barlow', 'normal', 8, COLOR.gris); doc.text(recortar(String(t.nota), w - 22), x + 11, y + h - 11) }
       })
       p.y += h + gap
     }
@@ -397,8 +426,13 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     let u = n - 1
     while (u > 0 && !Number.isFinite(puntos[u].valor)) u--
     relleno(COLOR.amarillo); trazo(COLOR.negro, 1.5); doc.circle(px(u), py(puntos[u].valor), 5, 'FD')
+    // Último valor con fondo blanco, para que no se pise con la línea.
     letra('BarlowCondensed', 'bold', 13, COLOR.texto)
-    doc.text(`${formatoNumero(puntos[u].valor, decimales)}${sufijo}`, px(u) - 8, py(puntos[u].valor) - 9, { align: 'right' })
+    const etiquetaFinal = `${formatoNumero(puntos[u].valor, decimales)}${sufijo}`
+    const anchoEtiqueta = doc.getTextWidth(etiquetaFinal)
+    const ey = Math.max(gy + 12, py(puntos[u].valor) - 9)
+    relleno(COLOR.blanco); doc.roundedRect(px(u) - 10 - anchoEtiqueta, ey - 11, anchoEtiqueta + 6, 15, 3, 3, 'F')
+    doc.text(etiquetaFinal, px(u) - 7, ey, { align: 'right' })
     letra('Barlow', 'normal', 8, COLOR.gris)
     const cada = etiquetasCada || Math.max(1, Math.ceil(n / 7))
     puntos.forEach((q, i) => { if (i % cada === 0 || i === n - 1) doc.text(String(q.etiqueta ?? ''), px(i), gy + h + 14, { align: 'center' }) })
@@ -431,6 +465,31 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     })
     trazo(COLOR.grisLinea, 0.75); doc.line(M, base, W - M, base)
     p.y = base + 16
+  }
+
+  // Escala con zonas de color y una marca en el valor (por ejemplo, el ACWR). zonas: [{ desde, hasta, clave, texto }]
+  // con clave de ESTADOS; valor fuera de la escala se marca en el borde.
+  p.escalaZonas = ({ min, max, zonas, valor, textoValor, decimales = 2 }) => {
+    p.espacio(70)
+    const x0 = M, w = p.anchoUtil, y = p.y + 22, h = 12
+    const px = (v) => x0 + ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * w
+    // Barra de zonas; abajo, los cortes y los nombres; arriba, solo la marca del valor (así no se pisan).
+    zonas.forEach((z) => {
+      const e = ESTADOS[z.clave]
+      relleno(e ? e.color : COLOR.grisBarra); doc.rect(px(z.desde), y, px(z.hasta) - px(z.desde), h, 'F')
+      letra('Barlow', 'normal', 7.5, COLOR.gris)
+      if (z.desde > min) doc.text(formatoNumero(z.desde, decimales), px(z.desde), y + h + 10, { align: 'center' })
+      letra('Barlow', 'semibold', 8.5, COLOR.texto)
+      doc.text(String(z.texto), (px(z.desde) + px(z.hasta)) / 2, y + h + 24, { align: 'center' })
+    })
+    if (Number.isFinite(valor)) {
+      const vx = px(valor)
+      relleno(COLOR.negro); doc.triangle(vx - 6, y - 12, vx + 6, y - 12, vx, y - 2, 'F')
+      doc.rect(vx - 1, y - 2, 2, h + 4, 'F')
+      letra('BarlowCondensed', 'bold', 13, COLOR.texto)
+      doc.text(textoValor ?? formatoNumero(valor, decimales), Math.min(x0 + w - 20, Math.max(x0 + 20, vx)), y - 16, { align: 'center' })
+    }
+    p.y += 76
   }
 
   // Termina: pie en todas las páginas con encabezado ("Página n de N") y guarda.
