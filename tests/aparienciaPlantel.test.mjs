@@ -63,7 +63,7 @@ test('Pantallas y formularios con datos simulados; informes independientes del t
         if (id.endsWith('/PerfilJugador.jsx')) return code.replace('const [jugador, setJugador] = useState(null)', `const [jugador, setJugador] = useState(${fixture})`)
           .replace("useState({ id: null, estado: 'cargando', fuentes: {} })", "useState({ id: 'prueba', estado: 'listo', fuentes: {} })")
         if (id.endsWith('/ListaJugadores.jsx')) return code.replace('const [jugadores, setJugadores] = useState([])', `const [jugadores, setJugadores] = useState([${fixture}])`).replace('const [cargando, setCargando] = useState(true)', 'const [cargando, setCargando] = useState(false)')
-        if (id.endsWith('/EvaluacionesSection.jsx')) return code.replace('const [sel, setSel] = useState(null)', `const [sel, setSel] = useState(${fixture})`).replace('const [form, setForm] = useState(null)', "const [form, setForm] = useState({puntajes: {}, fortalezas: '', a_mejorar: '', comentario: '', recomendacion: '', proyeccion: ''})") + '\nexport { PanelEvaluar, Visor, htmlInforme, htmlPlantel };'
+        if (id.endsWith('/EvaluacionesSection.jsx')) return code.replace('const [sel, setSel] = useState(null)', `const [sel, setSel] = useState(${fixture})`).replace('const [form, setForm] = useState(null)', "const [form, setForm] = useState({puntajes: {}, fortalezas: '', a_mejorar: '', comentario: '', recomendacion: '', proyeccion: ''})") + '\nexport { PanelEvaluar };'
       },
     }],
   })
@@ -86,12 +86,6 @@ test('Pantallas y formularios con datos simulados; informes independientes del t
     assert.match(panel, /--ui-superficie/)
     assert.match(panel, /--evaluaciones-control-fondo/)
     assert.match(panel, /No evalúo/)
-    const visor = render(ev.Visor, { visor: { titulo: 'Prueba', html: '<p>Documento</p>' } })
-    assert.match(visor, /background:var\(--ui-superficie/)
-    for (const doc of [ev.htmlPlantel({ jugadores: [jugadora], criterios: [], evals: [], stats: [], escudo: '', anio: 2026 }), ev.htmlInforme({ j: jugadora, criterios: [], evals: [], nombresEval: {}, stats: [], escudo: '', modo: 'final', anio: 2026 })]) {
-      assert.match(doc, /background:#111/)
-      assert.match(doc, /#F2C230/)
-      assert.doesNotMatch(doc, /var\(--|data-apariencia/)
-    }
+    // Los informes de Evaluaciones ya no se imprimen desde el navegador: son PDF con el estilo único (pdfInformes.test.mjs).
   } finally { await server.close() }
 })

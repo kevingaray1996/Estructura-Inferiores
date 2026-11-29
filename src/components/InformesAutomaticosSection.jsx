@@ -2,6 +2,7 @@ import { textoGestion } from '../appearance/gestion'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { generarInformeAutomaticoPDF } from '../utils/herramientasDiferidas'
 import { COLORES } from '../theme'
 import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import Boton from './ui/Boton'
@@ -310,11 +311,19 @@ function InformesAutomaticosSection({ perfil }) {
           </select>
         </div>
         <button
-          onClick={() => window.print()}
+          onClick={() => generarInformeAutomaticoPDF({
+            titulo: tituloInforme,
+            periodo: temporada === 'todas' ? 'Todas las temporadas' : `Temporada ${temporada}`,
+            nota: consulta === 'sin_minutos' ? 'Jugadoras sin minutos acumulados en los registros encontrados. Revisá que los partidos de la temporada estén cargados antes de sacar conclusiones.'
+              : consulta === 'medicos' ? 'Cuenta registros médicos sin recuperar. No equivale necesariamente a cantidad de lesiones distintas.' : '',
+            columnas,
+            filas: datosInforme,
+          })}
+          disabled={cargando}
           className="px-4 py-2 rounded-lg text-sm"
           style={ESTILOS.boton}
         >
-          Imprimir / Guardar PDF
+          Descargar PDF
         </button>
       </div>
 
@@ -351,14 +360,6 @@ function InformesAutomaticosSection({ perfil }) {
       <p className="text-xs" style={ESTILOS.muted}>
         Los informes dependen de que las estadísticas y los registros estén completos. Los minutos se suman desde los registros de partidos disponibles.
       </p>
-
-      <style>{`
-        @media print {
-          aside, nav, button, select, label { display: none !important; }
-          body { background: white !important; }
-          main, section, div { break-inside: avoid; }
-        }
-      `}</style>
     </div>
   )
 }

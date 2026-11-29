@@ -64,7 +64,10 @@ información muestra cada uno. Las muestras aprobadas se hicieron con jsPDF y Ba
    minutos» sobre los analizados que jugó cada una (el cálculo de la app no da la tasa si falta un partido). «Dónde se
    destaca»: tercio de arriba de la categoría; «más margen»: tercio de abajo. El mapa usa las coordenadas como se
    cargaron (la dirección de ataque no está normalizada, igual que en la pantalla).
-4. Evaluaciones e Informes automáticos.
+4. Evaluaciones e Informes automáticos. **Hecha:** ya no se imprimen desde el navegador. Cálculos de Evaluaciones
+   en `src/utils/evaluaciones.js` (los mismos de la pantalla), PDF en `generarEvaluacionesPDF.js` (informe de una
+   jugadora y resumen del plantel) y `generarInformeAutomaticoPDF.js` (la misma tabla de la pantalla, con totales).
+   Tests `tests/pdfInformes.test.mjs`.
 5. Informe de partido: portada, encabezado y pie.
 
 Cada etapa en esta rama (o una nueva), con tests y control de que compile; a `main` solo con OK.

@@ -21,3 +21,6 @@ export const generarRPECategoriaPDF = diferida(() => import('./generarRPEPDF'), 
 export const generarSemaforoIndividualPDF = diferida(() => import('./generarSemaforoPDF'), 'generarSemaforoIndividualPDF')
 export const generarSemaforoCategoriaPDF = diferida(() => import('./generarSemaforoPDF'), 'generarSemaforoCategoriaPDF')
 export const exportarBackupCompleto = diferida(() => import('./exportarBackup'), 'exportarBackupCompleto')
+export const generarInformeEvaluacionPDF = diferida(() => import('./generarEvaluacionesPDF'), 'generarInformeEvaluacionPDF')
+export const generarPlantelEvaluacionesPDF = diferida(() => import('./generarEvaluacionesPDF'), 'generarPlantelEvaluacionesPDF')
+export const generarInformeAutomaticoPDF = diferida(() => import('./generarInformeAutomaticoPDF'), 'generarInformeAutomaticoPDF')

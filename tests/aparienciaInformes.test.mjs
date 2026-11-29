@@ -52,7 +52,7 @@ test('Informes conserva las consultas disponibles por rol y renderiza tablas y e
       assert.match(html, /--ui-texto-acento/)
       assert.match(html, /<table/)
       assert.match(html, /ui-control/)
-      assert.match(html, /@media print/)
+      assert.match(html, /Descargar PDF/, 'El informe se descarga en PDF (ya no se imprime desde el navegador)')
       assert.match(html, consulta === 'sin_minutos' ? /Sin Minutos/ : /Ana Prueba/)
     }
     module.escenarioPrueba('minutos')
