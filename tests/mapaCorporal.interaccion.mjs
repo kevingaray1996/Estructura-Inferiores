@@ -89,7 +89,7 @@ test('Mapa: SVG, formulario, guardado, historial, resolución, conflictos y acce
     assert.match(document.querySelectorAll('fieldset [role=combobox]')[2].textContent,/Lesión informada/)
     await cambiar(document.querySelectorAll('fieldset [role=combobox]')[3],'Resuelta')
     const fechaResolucion=document.querySelector('fieldset fieldset input[type=date]')
-    const fechaInicio=[...document.querySelectorAll('input[type=date]')].find(el=>el!==fechaResolucion).value
+    const fechaInicio=[...document.querySelectorAll('label')].find(l=>l.textContent.startsWith('Fecha de inicio')).querySelector('input').value
     await act(()=>{
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(fechaResolucion,fechaInicio)
       fechaResolucion.dispatchEvent(new dom.window.Event('input',{bubbles:true}))

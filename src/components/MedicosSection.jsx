@@ -12,6 +12,10 @@ import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import FranjaNumeros from './ui/FranjaNumeros'
 import Boton from './ui/Boton'
 import EstadoVacio from './ui/EstadoVacio'
+import { FASES_RETORNO, numerosArea, pesoDuranteLesion, resumenVuelta, textoVuelta } from '../utils/vueltaJugar'
+
+// Número con coma decimal (es-AR).
+const formatoNumero = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
 
 const incidenciaVacia = { zona_corporal: '', lateralidad: 'derecha', tipo_incidencia: 'molestia', estado_seguimiento: 'seguimiento', fecha_resolucion: '' }
 
@@ -24,6 +28,78 @@ const estadoConfig = {
 const botonChico = { minHeight: 40, minWidth: 64, backgroundColor: COLORES.fondoPagina, border: `1px solid ${COLORES.borde}` }
 
 const MENSAJE_SIN_PERMISO_ESTADO = 'Tu usuario no puede cambiar el estado de la jugadora. Pedíselo a Coordinación.'
+
+const PERIODOS_NUMEROS = { anio: 'Este año', '90': 'Últimos 90 días', todo: 'Todo' }
+
+// Números del área (etapa 2): lo cargado en Médicos para las jugadoras del filtro. Solo cuenta, no diagnostica.
+function NumerosArea({ fichas, jugadoras, periodo, onPeriodo, conDias, hoy, onAbrir, nombreDe }) {
+  const desde = periodo === 'anio' ? `${hoy.slice(0, 4)}-01-01`
+    : periodo === '90' ? new Date(new Date(`${hoy}T12:00:00`).getTime() - 90 * 86400000).toISOString().slice(0, 10) : undefined
+  const n = numerosArea(fichas, jugadoras, { desde, hasta: hoy })
+  const maxZona = Math.max(1, ...n.porZona.map((z) => z.cantidad))
+  const caja = { background: COLORES.fondoTarjeta, color: COLORES.texto, border: `1px solid ${COLORES.borde}` }
+  return (
+    <section className="mb-6 p-4 rounded-xl" style={caja} aria-label="Números del área">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 className="font-semibold">Números del área</h2>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
+          {Object.entries(PERIODOS_NUMEROS).map(([id, texto]) => (
+            <button key={id} type="button" onClick={() => onPeriodo(id)} aria-pressed={periodo === id}
+              className="text-xs font-medium px-3 rounded-xl" style={{ minHeight: 36, border: `1px solid ${COLORES.borde}`,
+                background: periodo === id ? COLORES.acento : COLORES.fondoPagina, color: periodo === id ? 'var(--ui-texto-sobre-acento)' : COLORES.texto }}>
+              {texto}
+            </button>
+          ))}
+        </div>
+      </div>
+      <FranjaNumeros etiqueta="Números del área" items={[
+        { etiqueta: 'Registros', valor: n.registros },
+        { etiqueta: 'Lesiones', valor: n.lesiones },
+        ...(conDias ? [{ etiqueta: 'Días sin jugar', valor: n.diasPerdidos }] : []),
+        { etiqueta: 'Afuera hoy', valor: n.afuera },
+      ]} />
+      {conDias && n.promedioDiasPorLesion != null && (
+        <p className="text-xs mb-3" style={{ color: COLORES.textoSecundario }}>En promedio, {n.promedioDiasPorLesion} días afuera por cada situación que la dejó sin jugar.</p>
+      )}
+      {n.registros === 0 ? <EstadoVacio mensaje="Sin registros en este período." /> : (
+        <div className="grid md:grid-cols-2 gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide mb-2" style={{ color: COLORES.textoMuted }}>Zonas con más registros</p>
+            {n.porZona.slice(0, 6).map((z) => (
+              <div key={z.zona} className="flex items-center gap-2 text-sm mb-1.5">
+                <span className="w-32 shrink-0 truncate">{z.zona}</span>
+                <span className="flex-1 h-2 rounded-full" style={{ background: COLORES.fondoPagina }}>
+                  <span className="block h-2 rounded-full" style={{ width: `${(z.cantidad / maxZona) * 100}%`, background: COLORES.acento }} />
+                </span>
+                <span className="w-6 text-right font-semibold">{z.cantidad}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide mb-2" style={{ color: COLORES.textoMuted }}>Por categoría</p>
+            {n.porCategoria.map((c) => (
+              <div key={c.categoria} className="flex justify-between gap-2 text-sm py-1 border-b" style={{ borderColor: COLORES.borde }}>
+                <span>{c.categoria}</span>
+                <span style={{ color: COLORES.textoSecundario }}>{c.registros} {c.registros === 1 ? 'registro' : 'registros'}{conDias ? ` · ${c.diasPerdidos} días sin jugar` : ''}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {n.repetidas.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs uppercase tracking-wide mb-2" style={{ color: textoGestion(COLORES.acento) }}>Se repite en la misma zona (3 o más en 6 meses)</p>
+          {n.repetidas.map((r) => (
+            <button key={`${r.jugador_id}-${r.zona}-${r.lado}`} type="button" onClick={() => onAbrir(r.jugador_id)}
+              className="block w-full text-left text-sm py-2 border-b" style={{ borderColor: COLORES.borde, minHeight: 40 }}>
+              <strong>{nombreDe(r.jugador_id)}</strong> · {r.texto} · {r.cantidad} veces, la última el {fechaCorta(r.ultima)}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
 
 function iniciales(nombre, apellido) {
   return `${nombre?.[0] || ''}${apellido?.[0] || ''}`.toUpperCase()
@@ -41,6 +117,11 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
   const esPreparador = perfil.rol === 'preparador_fisico'
   const puedeCambiarEstado = puedeCambiarDisponibilidad(perfil)
   const [noDisponible, setNoDisponible] = useState(false)
+  // Etapa 2 (vuelta a jugar): solo si la base ya tiene las columnas (migración 20261129120000).
+  const [vueltaDisponible, setVueltaDisponible] = useState(false)
+  const [faseRetorno, setFaseRetorno] = useState('')
+  const [nutricion, setNutricion] = useState([])
+  const [periodoNumeros, setPeriodoNumeros] = useState('anio')
   const [jugadores, setJugadores] = useState([])
   const [idsConHistorial, setIdsConHistorial] = useState(new Set())
   const [todasLasFichas, setTodasLasFichas] = useState([])
@@ -77,6 +158,9 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     setCargandoFicha(false)
     if (fallo) { setFalloLecturaFicha(true); setError('No se pudo consultar el historial. Volvé a abrir la ficha.'); return }
     setFichas(data || [])
+    // Pesos de Nutrición para ver cómo varió durante una lesión (dato de apoyo: si no se puede leer, no se muestra).
+    const { data: pesos } = await supabase.from('fichas_nutricion').select('fecha, peso').eq('jugador_id', jugadorId)
+    if (solicitud === solicitudFicha.current) setNutricion(pesos || [])
   }, [])
 
   // Cambia el estado de la jugadora y confirma que la base lo guardó (si RLS no deja, no devuelve filas).
@@ -92,6 +176,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     (j) => {
       setJugadorSeleccionado(j)
       setFichas([])
+      setNutricion([])
       setError('')
       setSeleccionZona(null)
       setMostrarForm(false)
@@ -105,6 +190,8 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     async function cargar() {
       const { error: errorEsquema } = await supabase.from('fichas_medicas').select('zona_corporal,revision').limit(0)
       setMapaDisponible(!errorEsquema)
+      const { error: errorVuelta } = await supabase.from('fichas_medicas').select('fase_retorno,fecha_fase,impide_jugar').limit(0)
+      setVueltaDisponible(!errorEsquema && !errorVuelta)
       const { data, error: errorJugadores } = await supabase
         .from('jugadores')
         .select('*, categorias(nombre)')
@@ -148,6 +235,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     setIncidencia({ ...incidenciaVacia, zona_corporal: zona?.zona || '', lateralidad: zona?.lado || 'derecha' })
     setFichaEditando(null)
     setFecha(obtenerFechaHoy())
+    setFaseRetorno('')
     setDescripcion('')
     setTiempoRecuperacion('')
     setFechaEstimadaAlta('')
@@ -163,6 +251,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     setIncidencia({ ...incidenciaVacia, zona_corporal: u?.zona || '', lateralidad: u?.lado || 'derecha', tipo_incidencia: f.tipo_incidencia || 'lesion_informada', estado_seguimiento: f.estado_seguimiento || (f.recuperado ? 'resuelta' : 'seguimiento'), fecha_resolucion: f.fecha_resolucion || '' })
     setFichaEditando(f)
     setFecha(f.fecha || '')
+    setFaseRetorno(f.fase_retorno || '')
     setDescripcion(f.descripcion || '')
     setTiempoRecuperacion(f.tiempo_recuperacion || '')
     setFechaEstimadaAlta(f.fecha_estimada_alta || '')
@@ -194,6 +283,15 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
       recuperado,
       link_informe: linkInforme || null,
       ...(estructurada ? { ...incidencia, fecha_resolucion: incidencia.fecha_resolucion || null, recuperado: incidencia.estado_seguimiento === 'resuelta' } : {}),
+      ...(estructurada && vueltaDisponible ? {
+        fase_retorno: faseRetorno || null,
+        // La etapa se fecha el día que cambia (nunca antes del inicio del registro).
+        fecha_fase: !faseRetorno ? null : [faseRetorno === fichaEditando?.fase_retorno && fichaEditando?.fecha_fase ? fichaEditando.fecha_fase : obtenerFechaHoy(), fecha].sort().at(-1),
+        // Si este registro la dejó afuera (cuenta para los días perdidos). Lo marca Coordinación con «No puede entrenar
+        // ni jugar» y queda marcado aunque después vuelva: la vuelta es la etapa «Alta deportiva» con su fecha.
+        impide_jugar: !!fichaEditando?.impide_jugar || (puedeCambiarEstado && noDisponible
+          && (jugadorSeleccionado.estado !== 'lesionado' || incidencia.tipo_incidencia === 'lesion_informada' || !!fichaEditando)),
+      } : {}),
     }
 
     if (fichaEditando) {
@@ -428,7 +526,11 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               {mapaDisponible && incidencia.zona_corporal && (puedeCambiarEstado ? (
                 <div className="p-3 rounded-xl" style={{ backgroundColor: COLORES.fondoPagina, border: `1px solid ${noDisponible ? COLORES.peligro : COLORES.borde}` }}>
                   <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: COLORES.texto, minHeight: 32 }}>
-                    <input type="checkbox" className="mt-1" checked={noDisponible} onChange={(e) => setNoDisponible(e.target.checked)} />
+                    <input type="checkbox" className="mt-1" checked={noDisponible} onChange={(e) => {
+                      setNoDisponible(e.target.checked)
+                      // Si este registro la había dejado afuera, destildar es su vuelta: queda como «Alta deportiva».
+                      if (!e.target.checked && vueltaDisponible && fichaEditando?.impide_jugar) setFaseRetorno('alta')
+                    }} />
                     <span><strong>No puede entrenar ni jugar</strong><br />
                       <span className="text-xs" style={{ color: COLORES.textoSecundario }}>La marca como Lesionada en Inicio, Hoy, Plantel y Convocatoria. Destildalo cuando ya pueda volver.</span>
                     </span>
@@ -440,6 +542,28 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               ) : (
                 <p className="text-xs" style={{ color: COLORES.textoSecundario }}>Este registro no cambia si la jugadora puede jugar: eso lo marca Coordinación.</p>
               ))}
+              {mapaDisponible && incidencia.zona_corporal && vueltaDisponible && (
+                <div className="p-3 rounded-xl space-y-3" style={{ backgroundColor: COLORES.fondoPagina, border: `1px solid ${COLORES.borde}` }}>
+                  <p className="text-sm font-semibold" style={{ color: COLORES.texto }}>Vuelta a jugar</p>
+                  <SelectorMedicos label="Etapa" disabled={guardando} value={faseRetorno}
+                    options={[{ value: '', label: 'Sin etapa cargada' }, ...Object.entries(FASES_RETORNO).map(([value, label]) => ({ value, label }))]}
+                    onChange={(fase) => {
+                      setFaseRetorno(fase)
+                      // El alta deportiva sugiere que ya puede jugar; Coordinación lo puede volver a tildar.
+                      if (fase === 'alta') setNoDisponible(false)
+                    }} />
+                  <label className="block text-sm" style={{ color: COLORES.texto }}>Vuelta estimada<input
+                    type="date"
+                    value={fechaEstimadaAlta}
+                    onChange={(e) => setFechaEstimadaAlta(e.target.value)}
+                    className="w-full p-2.5 rounded-xl ui-control outline-none text-sm"
+                    style={inputStyle}
+                  /></label>
+                  <p className="text-xs" style={{ color: COLORES.textoSecundario }}>
+                    La etapa se guarda con la fecha de hoy cada vez que cambia. «Alta deportiva» marca el día que volvió y cierra los días sin jugar; no es un alta médica firmada.
+                  </p>
+                </div>
+              )}
               {fichaEditando && (
                 <p className="text-xs" style={{ color: COLORES.textoSecundario }}>
                   Editando registro del {fechaLarga(fichaEditando.fecha)}
@@ -560,11 +684,24 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
                   {' · '}{ESTADOS_CORPORALES[f.estado_seguimiento] || (f.recuperado ? 'Resuelta' : 'En seguimiento')}
                   {f.fecha_resolucion && ` · Resuelta el ${fechaCorta(f.fecha_resolucion) || f.fecha_resolucion}`}
                 </p>
-                {f.fecha_estimada_alta && !f.recuperado && (
+                {f.fecha_estimada_alta && !f.recuperado && !(vueltaDisponible && f.zona_corporal) && (
                   <p className="text-xs mt-1" style={{ color: 'var(--ui-alerta)' }}>
                     📅 Alta estimada: {fechaCorta(f.fecha_estimada_alta)}
                   </p>
                 )}
+                {vueltaDisponible && f.zona_corporal && (() => {
+                  const r = resumenVuelta(f, obtenerFechaHoy())
+                  const t = textoVuelta(r)
+                  return t ? <p className="text-xs mt-1 font-medium" style={{ color: r.vueltaVencida ? COLORES.peligro : textoGestion(COLORES.acento) }}>
+                    {t}{f.fecha_estimada_alta && r.vueltaEnDias != null ? ` (${fechaCorta(f.fecha_estimada_alta)})` : ''}
+                  </p> : null
+                })()}
+                {(f.impide_jugar || f.tipo_incidencia === 'lesion_informada') && (() => {
+                  const p = pesoDuranteLesion(f, nutricion)
+                  return p ? <p className="text-xs mt-1" style={{ color: COLORES.textoSecundario }}>
+                    Peso: {formatoNumero(p.antes, 1)} kg ({fechaCorta(p.fechaAntes)}) → {formatoNumero(p.despues, 1)} kg ({fechaCorta(p.fechaDespues)}), {p.diferencia > 0 ? '+' : ''}{formatoNumero(p.diferencia, 1)} kg. Dato de Nutrición.
+                  </p> : null
+                })()}
                 {f.link_informe && (
                   <a
                     href={f.link_informe}
@@ -644,11 +781,15 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             const activas = todasLasFichas.filter(f => f.jugador_id === j.id && !f.recuperado).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
             return <button key={j.id} type="button" className="block text-left w-full py-3 border-b" style={{ borderColor: COLORES.borde }} onClick={() => abrirJugador(j)}>
               <strong>{j.apellido}, {j.nombre}</strong>
-              {activas.map(f => { const u = ubicacionFicha(f); return <span key={f.id} className="block text-xs mt-1" style={{ color: COLORES.textoSecundario }}><span aria-hidden="true" style={{ color: u ? colorZona([f], u.zona, u.lado) : COLORES.textoSecundario }}>● </span>{nombreTipo(f.tipo_incidencia)} · {u ? `${nombreZona(u.zona)} (${LADOS_CORPORALES[u.lado]})` : 'Sin clasificar'} · {fechaCorta(f.fecha)} · {ESTADOS_CORPORALES[f.estado_seguimiento] || 'En seguimiento'}</span> })}
+              {activas.map(f => { const u = ubicacionFicha(f); return <span key={f.id} className="block text-xs mt-1" style={{ color: COLORES.textoSecundario }}><span aria-hidden="true" style={{ color: u ? colorZona([f], u.zona, u.lado) : COLORES.textoSecundario }}>● </span>{nombreTipo(f.tipo_incidencia)} · {u ? `${nombreZona(u.zona)} (${LADOS_CORPORALES[u.lado]})` : 'Sin clasificar'} · {fechaCorta(f.fecha)} · {ESTADOS_CORPORALES[f.estado_seguimiento] || 'En seguimiento'}{vueltaDisponible && textoVuelta(resumenVuelta(f, obtenerFechaHoy())) ? ` · ${textoVuelta(resumenVuelta(f, obtenerFechaHoy()))}` : ''}</span> })}
             </button>
           })}
           {!filtrados.some(j => todasLasFichas.some(f => f.jugador_id === j.id && !f.recuperado)) && <EstadoVacio mensaje="Sin situaciones activas." />}
         </section>}
+
+        {mapaDisponible && <NumerosArea fichas={todasLasFichas} jugadoras={filtrados} periodo={periodoNumeros} onPeriodo={setPeriodoNumeros}
+          conDias={vueltaDisponible} hoy={obtenerFechaHoy()} onAbrir={(id) => { const j = jugadores.find((x) => x.id === id); if (j) abrirJugador(j) }}
+          nombreDe={(id) => { const j = jugadores.find((x) => x.id === id); return j ? `${j.apellido}, ${j.nombre}` : 'Jugadora' }} />}
 
         <input
           type="text"
