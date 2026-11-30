@@ -23,4 +23,6 @@ export const generarSemaforoCategoriaPDF = diferida(() => import('./generarSemaf
 export const exportarBackupCompleto = diferida(() => import('./exportarBackup'), 'exportarBackupCompleto')
 export const generarInformeEvaluacionPDF = diferida(() => import('./generarEvaluacionesPDF'), 'generarInformeEvaluacionPDF')
 export const generarPlantelEvaluacionesPDF = diferida(() => import('./generarEvaluacionesPDF'), 'generarPlantelEvaluacionesPDF')
-export const generarInformeAutomaticoPDF = diferida(() => import('./generarInformeAutomaticoPDF'), 'generarInformeAutomaticoPDF')
+export const generarInformeSaludJugadoraPDF = diferida(() => import('./generarSaludPDF'), 'generarInformeSaludJugadoraPDF')
+export const generarInformeMedicoAreaPDF = diferida(() => import('./generarSaludPDF'), 'generarInformeMedicoAreaPDF')
+export const generarInformeAutomaticoPDF =diferida(() => import('./generarInformeAutomaticoPDF'), 'generarInformeAutomaticoPDF')

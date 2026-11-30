@@ -19,6 +19,8 @@ import ConsultaRapida from './ConsultaRapida'
 import ResumenSalud from './medicos/ResumenSalud'
 import DisponibilidadFicha from './medicos/DisponibilidadFicha'
 import { resumenSalud } from '../utils/resumenSalud'
+import { leerDisponibilidades, resumenDisponibilidad } from '../utils/disponibilidad'
+import { generarInformeMedicoAreaPDF, generarInformeSaludJugadoraPDF } from '../utils/herramientasDiferidas'
 
 // Número con coma decimal (es-AR).
 const formatoNumero = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -132,6 +134,7 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
   const [bienestarJ, setBienestarJ] = useState([])
   const [cargaJ, setCargaJ] = useState(null)
   const [consultaAbierta, setConsultaAbierta] = useState(false)
+  const [generandoInforme, setGenerandoInforme] = useState(false)
   const [jugadores, setJugadores] = useState([])
   const [idsConHistorial, setIdsConHistorial] = useState(new Set())
   const [todasLasFichas, setTodasLasFichas] = useState([])
@@ -405,6 +408,36 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     refrescarTodasLasFichas()
   }
 
+  // Informes en PDF (confidenciales, con las observaciones). El PDF se baja recién cuando se pide.
+  async function descargarInformeJugadora() {
+    if (generandoInforme || !jugadorSeleccionado) return
+    setGenerandoInforme(true)
+    setError('')
+    try {
+      const hoy = obtenerFechaHoy()
+      const filas = await leerDisponibilidades(supabase, [jugadorSeleccionado.id])
+      await generarInformeSaludJugadoraPDF({
+        jugadora: jugadorSeleccionado, fichas, nutricion, hoy,
+        resumen: resumenSalud({ jugadora: jugadorSeleccionado, fichas, nutricion, bienestar: bienestarJ, carga: cargaJ, hoy }),
+        disponibilidad: resumenDisponibilidad(filas[0], hoy),
+      })
+    } catch (e) {
+      console.error('Médicos: no se pudo armar el informe de la jugadora', e)
+      setError('No se pudo armar el informe. Volvé a intentar.')
+    } finally { setGenerandoInforme(false) }
+  }
+  async function descargarInformeArea(jugadoresInforme, categoria) {
+    if (generandoInforme) return
+    setGenerandoInforme(true)
+    setError('')
+    try {
+      await generarInformeMedicoAreaPDF({ fichas: todasLasFichas, jugadores: jugadoresInforme, periodo: periodoNumeros, categoria, hoy: obtenerFechaHoy() })
+    } catch (e) {
+      console.error('Médicos: no se pudo armar el informe del área', e)
+      setError('No se pudo armar el informe. Volvé a intentar.')
+    } finally { setGenerandoInforme(false) }
+  }
+
   const filtrados = jugadores.filter((j) => {
     const coincideCategoria = !categoriaId || j.categoria_id === categoriaId
     const nombreCompleto = `${j.nombre} ${j.apellido}`.toLowerCase()
@@ -511,6 +544,13 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             </p>
           </div>
 
+          {!cargandoFicha && !falloLecturaFicha && (
+            <div className="flex justify-end mb-3">
+              <Boton variante="secundario" onClick={descargarInformeJugadora} disabled={generandoInforme}>
+                {generandoInforme ? 'Armando el PDF…' : 'Informe de salud (PDF)'}
+              </Boton>
+            </div>
+          )}
           {!cargandoFicha && !falloLecturaFicha && (
             <ResumenSalud resumen={resumenSalud({ jugadora: jugadorSeleccionado, fichas, nutricion, bienestar: bienestarJ, carga: cargaJ, hoy: obtenerFechaHoy() })} />
           )}
@@ -799,6 +839,10 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
           acciones={<div className="flex flex-wrap gap-2">
             <Boton variante="secundario" onClick={() => setConsultaAbierta((v) => !v)} aria-expanded={consultaAbierta}>
               {consultaAbierta ? 'Cerrar consulta' : 'Consulta rápida'}
+            </Boton>
+            <Boton variante="secundario" disabled={generandoInforme || !mapaDisponible}
+              onClick={() => descargarInformeArea(filtrados, categoriasDisponibles.find(([id]) => id === categoriaId)?.[1] || '')}>
+              {generandoInforme ? 'Armando el PDF…' : 'Informe del área (PDF)'}
             </Boton>
             <Boton variante={mostrarAgregar ? 'secundario' : 'principal'} onClick={() => setMostrarAgregar((v) => !v)} aria-expanded={mostrarAgregar}>
               {mostrarAgregar ? 'Cancelar' : '+ Abrir ficha de una jugadora'}

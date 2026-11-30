@@ -350,6 +350,30 @@ export async function crearPdf({ titulo, categoria = '', orientacion = 'portrait
     }
   }
 
+  // Registro con texto: tarjeta gris con barra de color a la izquierda, título, una línea de datos y un texto que
+  // se corta en varias líneas (por ejemplo, las observaciones de un registro médico). Si no entra en la página,
+  // pasa a la siguiente; si es más largo que una página entera, se corta con «…».
+  p.bloque = ({ titulo, detalle = '', texto = '', color = COLOR.amarillo } = {}) => {
+    const anchoTexto = p.anchoUtil - 30
+    letra('Barlow', 'normal', 8.5, COLOR.gris)
+    const lineasDetalle = detalle ? doc.splitTextToSize(String(detalle), anchoTexto) : []
+    letra('Barlow', 'normal', 9.5, COLOR.texto)
+    let lineasTexto = texto ? doc.splitTextToSize(String(texto), anchoTexto) : []
+    const fijo = 14 + 14 + lineasDetalle.length * 11 + 10
+    const maxLineas = Math.max(1, Math.floor((alto() - MEDIDAS.inicioContenido - MEDIDAS.reservaPie - fijo - 14) / 12.5))
+    if (lineasTexto.length > maxLineas) lineasTexto = [...lineasTexto.slice(0, maxLineas - 1), `${lineasTexto[maxLineas - 1].replace(/\s+\S*$/, '')}…`]
+    const h = fijo + (lineasTexto.length ? 4 + lineasTexto.length * 12.5 : 0)
+    p.espacio(h + 8)
+    relleno(COLOR.grisSuave); doc.roundedRect(M, p.y, p.anchoUtil, h, 5, 5, 'F')
+    relleno(color); doc.rect(M, p.y + 3, 4, h - 6, 'F')
+    let y = p.y + 20
+    letra('Barlow', 'semibold', 10.5, COLOR.texto); doc.text(recortar(String(titulo), anchoTexto), M + 16, y)
+    y += 4
+    if (lineasDetalle.length) { letra('Barlow', 'normal', 8.5, COLOR.gris); doc.text(lineasDetalle, M + 16, y + 9); y += lineasDetalle.length * 11 }
+    if (lineasTexto.length) { letra('Barlow', 'normal', 9.5, COLOR.texto); doc.text(lineasTexto, M + 16, y + 14) }
+    p.y += h + 8
+  }
+
   // Tabla. columnas: [{ titulo, ancho | peso, derecha, tipo: 'estado' | 'tendencia', negrita }];
   // filas: arrays de celdas (texto; clave de estado; o { sube, bueno, texto } para tendencia);
   // final: fila de total o promedio (amarillo claro). Si no entra, sigue en otra página repitiendo el encabezado.
