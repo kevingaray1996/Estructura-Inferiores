@@ -16,6 +16,8 @@ import { FASES_RETORNO, numerosArea, pesoDuranteLesion, resumenVuelta, textoVuel
 import { AVISO_SUGERENCIAS, descripcionConsulta, sugerenciasJugadora } from '../utils/sugerenciasSalud'
 import { calcularCargaJugador } from '../utils/semaforoRiesgo'
 import ConsultaRapida from './ConsultaRapida'
+import ResumenSalud from './medicos/ResumenSalud'
+import { resumenSalud } from '../utils/resumenSalud'
 
 // Número con coma decimal (es-AR).
 const formatoNumero = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -507,6 +509,10 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
               Este estado es el que ven Inicio, Hoy, Plantel y Convocatoria. {puedeCambiarEstado ? 'Se cambia al cargar un registro («No puede entrenar ni jugar») o con «Marcar como disponible».' : 'Solo Coordinación puede cambiarlo.'}
             </p>
           </div>
+
+          {!cargandoFicha && !falloLecturaFicha && (
+            <ResumenSalud resumen={resumenSalud({ jugadora: jugadorSeleccionado, fichas, nutricion, bienestar: bienestarJ, carga: cargaJ, hoy: obtenerFechaHoy() })} />
+          )}
 
           {!cargandoFicha && !falloLecturaFicha && (() => {
             const lista = sugerenciasJugadora({ fichas: fichas.map((f) => ({ ...f, jugador_id: jugadorSeleccionado.id })), bienestar: bienestarJ, nutricion, carga: cargaJ, hoy: obtenerFechaHoy() })
