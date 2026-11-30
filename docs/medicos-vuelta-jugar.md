@@ -44,3 +44,29 @@ Decisiones:
 - La app funciona antes de correr el SQL: detecta si existen las columnas y, si no, no muestra la etapa ni los días.
 
 Lógica: `src/utils/vueltaJugar.js`. Tests: `tests/medicosVueltaJugar.test.mjs`, `tests/medicosVueltaJugar.postgres.mjs`.
+
+## Sugerencias y Consulta rápida (sin cambios en la base, sin IA paga)
+
+Reglas fijas en `src/utils/sugerenciasSalud.js`: miran los datos cargados y devuelven textos ya escritos con **dato,
+sugerencia, por qué y fuente** (bibliografía de medicina del deporte, en `FUENTES`). Nunca diagnostican ni indican
+tratamientos; siempre dicen que la decisión es del profesional. Las ven Médico, Preparación Física y Coordinación
+(los roles de Médicos).
+
+**Sugerencias en la ficha de la jugadora** (de más a menos urgente):
+- Molestia repetida en la misma zona y lado (3 o más en 6 meses).
+- Dolor escrito en Bienestar («¿Qué parte del cuerpo te duele?», texto libre ubicado por palabras clave) en las
+  últimas 2 semanas; pesa más si ya tuvo registros ahí. No aparece si ya hay una situación activa en esa zona.
+- Carga de la semana más de 1,5 veces la habitual (ACWR del semáforo de Físico) con una molestia activa.
+- Vuelta estimada vencida; más de 21 días sin etapa cargada; alta deportiva hace 21 días o menos.
+- Bienestar: sueño malo, fatiga o dolor muscular altos en 3 o más de los últimos 7 días (escala 1 = mejor, 5 = peor).
+- Nutrición: estirón de 3 cm o más en unos 6 meses; baja de peso de 5 % o más en 3 a 10 semanas.
+
+**Consulta rápida** (`src/components/ConsultaRapida.jsx`): desde la vista general o la ficha. Se elige la zona en el
+mapa y se responden preguntas cortas (cómo empezó, cómo es el dolor, cuándo duele, señales, días, intensidad). Devuelve
+señales de alarma (derivar hoy: golpe en la cabeza, no puede apoyar, deformidad, hinchazón rápida tras golpe o torsión,
+chasquido o traba de rodilla, dolor punzante en un pique, dolor nocturno de más de una semana, lumbar de más de 2
+semanas, intensidad 7 o más), orientación general y qué hacer mientras tanto. **No guarda nada.** Desde la ficha,
+«Registrar como molestia» abre el formulario del mapa con la zona y una descripción de lo respondido, y se guarda solo
+si se aprieta Guardar.
+
+Tests: `tests/sugerenciasSalud.test.mjs`.

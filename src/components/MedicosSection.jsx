@@ -13,6 +13,9 @@ import FranjaNumeros from './ui/FranjaNumeros'
 import Boton from './ui/Boton'
 import EstadoVacio from './ui/EstadoVacio'
 import { FASES_RETORNO, numerosArea, pesoDuranteLesion, resumenVuelta, textoVuelta } from '../utils/vueltaJugar'
+import { AVISO_SUGERENCIAS, descripcionConsulta, sugerenciasJugadora } from '../utils/sugerenciasSalud'
+import { calcularCargaJugador } from '../utils/semaforoRiesgo'
+import ConsultaRapida from './ConsultaRapida'
 
 // Número con coma decimal (es-AR).
 const formatoNumero = (n, d = 1) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -122,6 +125,10 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
   const [faseRetorno, setFaseRetorno] = useState('')
   const [nutricion, setNutricion] = useState([])
   const [periodoNumeros, setPeriodoNumeros] = useState('anio')
+  // Sugerencias (datos de apoyo de la jugadora abierta) y Consulta rápida (no guarda nada).
+  const [bienestarJ, setBienestarJ] = useState([])
+  const [cargaJ, setCargaJ] = useState(null)
+  const [consultaAbierta, setConsultaAbierta] = useState(false)
   const [jugadores, setJugadores] = useState([])
   const [idsConHistorial, setIdsConHistorial] = useState(new Set())
   const [todasLasFichas, setTodasLasFichas] = useState([])
@@ -159,8 +166,12 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
     if (fallo) { setFalloLecturaFicha(true); setError('No se pudo consultar el historial. Volvé a abrir la ficha.'); return }
     setFichas(data || [])
     // Pesos de Nutrición para ver cómo varió durante una lesión (dato de apoyo: si no se puede leer, no se muestra).
-    const { data: pesos } = await supabase.from('fichas_nutricion').select('fecha, peso').eq('jugador_id', jugadorId)
+    const { data: pesos } = await supabase.from('fichas_nutricion').select('fecha, peso, altura').eq('jugador_id', jugadorId)
     if (solicitud === solicitudFicha.current) setNutricion(pesos || [])
+    // Bienestar de las últimas 4 semanas, para las sugerencias.
+    const desde = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10)
+    const { data: wellness } = await supabase.from('bienestar').select('fecha, sueno, fatiga, dolor_muscular, zona_dolor').eq('jugador_id', jugadorId).gte('fecha', desde)
+    if (solicitud === solicitudFicha.current) setBienestarJ(wellness || [])
   }, [])
 
   // Cambia el estado de la jugadora y confirma que la base lo guardó (si RLS no deja, no devuelve filas).
@@ -177,11 +188,16 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
       setJugadorSeleccionado(j)
       setFichas([])
       setNutricion([])
+      setBienestarJ([])
+      setCargaJ(null)
+      setConsultaAbierta(false)
       setError('')
       setSeleccionZona(null)
       setMostrarForm(false)
       setFichaEditando(null)
       cargarFichas(j.id)
+      // Carga (ACWR) del semáforo de Físico: dato de apoyo; si no se puede calcular, la sugerencia no aparece.
+      calcularCargaJugador(j.id, j.categoria_id).then((c) => setCargaJ(c || null)).catch(() => setCargaJ(null))
     },
     [cargarFichas]
   )
@@ -492,6 +508,47 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
             </p>
           </div>
 
+          {!cargandoFicha && !falloLecturaFicha && (() => {
+            const lista = sugerenciasJugadora({ fichas: fichas.map((f) => ({ ...f, jugador_id: jugadorSeleccionado.id })), bienestar: bienestarJ, nutricion, carga: cargaJ, hoy: obtenerFechaHoy() })
+            const colorNivel = { alerta: COLORES.peligro, atencion: COLORES.acento, info: COLORES.borde }
+            return (
+              <section className="mb-6" aria-label="Sugerencias">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <p className="text-xs uppercase tracking-wide" style={{ color: COLORES.textoMuted }}>Sugerencias {lista.length ? `(${lista.length})` : ''}</p>
+                  <button type="button" onClick={() => setConsultaAbierta((v) => !v)} aria-expanded={consultaAbierta}
+                    className="text-sm font-medium px-4 rounded-xl" style={{ minHeight: 40, border: `1px solid ${COLORES.acento}`, color: COLORES.texto, background: COLORES.fondoTarjeta }}>
+                    {consultaAbierta ? 'Cerrar consulta' : 'Consulta rápida (no se guarda)'}
+                  </button>
+                </div>
+                {lista.length === 0 && <p className="text-sm" style={{ color: COLORES.textoMuted }}>Sin sugerencias por ahora con los datos cargados.</p>}
+                <div className="space-y-2">
+                  {lista.map((s) => (
+                    <div key={s.id} className="p-3.5 rounded-xl" style={{ backgroundColor: COLORES.fondoTarjeta, border: `1px solid ${COLORES.borde}`, borderLeft: `4px solid ${colorNivel[s.nivel]}` }}>
+                      <p className="text-sm font-semibold" style={{ color: COLORES.texto }}>{s.nivel === 'alerta' ? '⚠ ' : ''}{s.titulo}</p>
+                      <p className="text-xs mt-0.5" style={{ color: COLORES.textoSecundario }}>{s.dato}</p>
+                      <p className="text-sm mt-2" style={{ color: COLORES.texto }}><strong>Sugerencia:</strong> {s.sugerencia}</p>
+                      <p className="text-sm mt-1" style={{ color: COLORES.texto }}><strong>Por qué:</strong> {s.porque}</p>
+                      <details className="text-xs mt-1" style={{ color: COLORES.textoSecundario }}>
+                        <summary className="cursor-pointer" style={{ minHeight: 28 }}>Fuente</summary>
+                        <p className="mt-1">{s.fuente}</p>
+                      </details>
+                    </div>
+                  ))}
+                </div>
+                {lista.length > 0 && <p className="text-xs mt-2" style={{ color: COLORES.textoSecundario }}>{AVISO_SUGERENCIAS}</p>}
+              </section>
+            )
+          })()}
+          {consultaAbierta && (
+            <ConsultaRapida jugadora={jugadorSeleccionado} historial={fichas} onCerrar={() => setConsultaAbierta(false)}
+              onRegistrar={mapaDisponible ? (r) => {
+                setConsultaAbierta(false)
+                setSeleccionZona({ zona: r.zona, lado: r.lado })
+                abrirNuevoRegistro({ zona: r.zona, lado: r.lado })
+                setDescripcion(descripcionConsulta(r))
+              } : undefined} />
+          )}
+
           {!mapaDisponible && <p className="text-sm mb-4" style={{ color: COLORES.textoSecundario }}>El mapa requiere habilitar la migración de mapa corporal. El historial existente se conserva.</p>}
           {cargandoFicha ? <p role="status">Cargando historial…</p> : mapaDisponible && !falloLecturaFicha && <MapaCorporal fichas={fichas} seleccion={seleccionZona} onSeleccionar={zona => { if (guardadoEnCurso.current) return; setSeleccionZona(zona); abrirNuevoRegistro(zona) }} />}
           {seleccionZona && <div className="mb-4 text-sm" style={{ color: COLORES.texto }}>
@@ -729,9 +786,15 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
       <div className="club-ancho">
         {error && <p role="alert" className="mb-4" style={{ color: COLORES.peligro }}>{error}</p>}
         <EncabezadoSeccion eyebrow="Cuerpo médico" eyebrowResaltado="Fichas y seguimiento" titulo="Médicos"
-          acciones={<Boton variante={mostrarAgregar ? 'secundario' : 'principal'} onClick={() => setMostrarAgregar((v) => !v)} aria-expanded={mostrarAgregar}>
-            {mostrarAgregar ? 'Cancelar' : '+ Abrir ficha de una jugadora'}
-          </Boton>} />
+          acciones={<div className="flex flex-wrap gap-2">
+            <Boton variante="secundario" onClick={() => setConsultaAbierta((v) => !v)} aria-expanded={consultaAbierta}>
+              {consultaAbierta ? 'Cerrar consulta' : 'Consulta rápida'}
+            </Boton>
+            <Boton variante={mostrarAgregar ? 'secundario' : 'principal'} onClick={() => setMostrarAgregar((v) => !v)} aria-expanded={mostrarAgregar}>
+              {mostrarAgregar ? 'Cancelar' : '+ Abrir ficha de una jugadora'}
+            </Boton>
+          </div>} />
+        {consultaAbierta && <ConsultaRapida onCerrar={() => setConsultaAbierta(false)} />}
         <FranjaNumeros etiqueta="Estado médico del filtro" items={[
           { etiqueta: 'Plantel', valor: filtrados.length },
           { etiqueta: 'Lesionadas', valor: lesionados.length },
