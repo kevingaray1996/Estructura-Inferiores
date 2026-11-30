@@ -78,3 +78,16 @@ test('Privacidad: el módulo no toca diagnóstico ni fichas médicas', () => {
   const codigo = readFileSync(new URL('../src/utils/disponibilidad.js', import.meta.url), 'utf8')
   assert.doesNotMatch(codigo, /fichas_medicas|zona_corporal|\.descripcion/)
 })
+
+test('Conexiones: ficha, Hoy, Convocatoria y Perfil; el técnico solo recibe la tabla de disponibilidad', () => {
+  const fuente = (r) => readFileSync(new URL('../' + r, import.meta.url), 'utf8')
+  assert.match(fuente('src/components/MedicosSection.jsx'), /<DisponibilidadFicha key=\{jugadorSeleccionado\.id\}/)
+  assert.match(fuente('src/utils/hoyDatos.js'), /agruparParaEntrenar\(jugadoras, disponibilidades/)
+  assert.match(fuente('src/components/hoy/HoySection.jsx'), /<TarjetaParaEntrenar bloque=\{vigente\.plantel\}/)
+  assert.match(fuente('src/components/ConvocarPartido.jsx'), /leerDisponibilidades\(supabase/)
+  assert.match(fuente('src/components/PerfilJugador.jsx'), /disponibilidad=\{disponibilidad\}/)
+  assert.match(fuente('src/components/perfil/DatosPerfil.jsx'), /Para entrenar/)
+  // Lo que se muestra al cuerpo técnico sale de la tabla de disponibilidad, nunca de fichas médicas.
+  for (const r of ['src/components/perfil/DatosPerfil.jsx', 'src/components/hoy/HoySection.jsx']) assert.doesNotMatch(fuente(r), /fichas_medicas/)
+  assert.doesNotMatch(fuente('src/components/ConvocarPartido.jsx'), /fichas_medicas/)
+})

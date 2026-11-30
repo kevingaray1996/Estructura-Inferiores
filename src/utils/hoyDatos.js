@@ -5,6 +5,7 @@ import { fechaArgentina } from './planificacion'
 import { puedeConsultarWellnessInicio, resumirWellnessInicio, mensajeErrorWellness } from './inicioWellness'
 import { calcularSemaforoGrupo, motivoPrincipalSemaforo } from './semaforoRiesgo'
 import { agruparProximoPartido, diasHastaProximoCumple } from './inicioDatos'
+import { agruparParaEntrenar, leerDisponibilidades } from './disponibilidad'
 
 // Tablero "Hoy": lo que el cuerpo técnico mira antes de entrenar.
 // Reúne lecturas que ya hacen Inicio, Wellness y el semáforo; no escribe nada.
@@ -87,9 +88,12 @@ async function leerPlantel(jugadorasP, perfil) {
       .order('fecha_estimada_alta', { ascending: true })
     for (const f of fichas.data || []) if (!altas[f.jugador_id]) altas[f.jugador_id] = f.fecha_estimada_alta
   }
+  // Disponibilidad para entrenar (la cargan Médicos/PF/Coordinación; sin diagnóstico). Si la tabla no está, queda vacía.
+  const disponibilidades = await leerDisponibilidades(supabase, jugadoras.map(j => j.id))
   return {
     estado: 'ok',
     noDisponibles: agruparNoDisponibles(jugadoras, altas),
+    paraEntrenar: agruparParaEntrenar(jugadoras, disponibilidades, fechaArgentina()),
     cumpleanos: cumpleanosProximos(jugadoras),
   }
 }

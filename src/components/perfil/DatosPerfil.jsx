@@ -1,8 +1,9 @@
 import { COLORES, formatearFecha } from './presentacionPerfil'
 import { textoPlantel } from '../../appearance/plantel'
+import { COLORES as TEMA } from '../../theme'
 import FuentePerfil from './FuentePerfil'
 import EstadoContenido from '../ui/EstadoContenido'
-export default function DatosPerfil({ datosPersonales, jugador, historialCategorias, fuenteHistorial, puedeMedico }) {
+export default function DatosPerfil({ datosPersonales, jugador, historialCategorias, fuenteHistorial, puedeMedico, disponibilidad }) {
  return <div className="perfil-datos">
         {/* Datos personales desplegables */}
         <details
@@ -86,6 +87,15 @@ export default function DatosPerfil({ datosPersonales, jugador, historialCategor
           </a>
         )}
 
+        {disponibilidad && disponibilidad.nivel !== 'normal' && (
+          <div className="mb-5 p-3 rounded-xl" role="status" style={{ backgroundColor: COLORES.tarjeta, border: `1px solid ${COLORES.borde}`, borderLeft: `5px solid ${disponibilidad.semaforo === 'rojo' ? TEMA.peligro : COLORES.amarillo}` }}>
+            <p className="text-xs tracking-widest uppercase mb-1" style={{ color: COLORES.tenue }}>Para entrenar</p>
+            <p className="text-sm font-semibold" style={{ color: COLORES.texto }}>{disponibilidad.etiqueta}</p>
+            {disponibilidad.nota && <p className="text-sm mt-1" style={{ color: COLORES.texto }}>{disponibilidad.nota}</p>}
+            {disponibilidad.vueltaEstimada && <p className="text-xs mt-1" style={{ color: disponibilidad.vueltaVencida ? TEMA.peligro : COLORES.tenue }}>Vuelta estimada: {formatearFecha(disponibilidad.vueltaEstimada)}{disponibilidad.vueltaVencida ? ' (ya pasó)' : ''}</p>}
+            {disponibilidad.desactualizada && <p className="text-xs mt-1" style={{ color: TEMA.peligro }}>Hace {disponibilidad.diasActualizada} días que no se actualiza: conviene confirmar.</p>}
+          </div>
+        )}
         {jugador.estado_detalle && <FuentePerfil permitido={puedeMedico} titulo="Detalle del estado"><details><summary>Detalle del estado registrado</summary><p>{jugador.estado_detalle}</p></details></FuentePerfil>}
         <FuentePerfil fuente={fuenteHistorial} titulo="Trayectoria">
         {historialCategorias.length === 0 && <EstadoContenido estado="vacio" titulo="Sin cambios de categoría registrados" />}

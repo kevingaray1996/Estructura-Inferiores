@@ -17,6 +17,7 @@ import { AVISO_SUGERENCIAS, descripcionConsulta, sugerenciasJugadora } from '../
 import { calcularCargaJugador } from '../utils/semaforoRiesgo'
 import ConsultaRapida from './ConsultaRapida'
 import ResumenSalud from './medicos/ResumenSalud'
+import DisponibilidadFicha from './medicos/DisponibilidadFicha'
 import { resumenSalud } from '../utils/resumenSalud'
 
 // Número con coma decimal (es-AR).
@@ -512,6 +513,9 @@ function MedicosContenido({ perfil, jugadorInicialId, onConsumirJugadorInicial }
 
           {!cargandoFicha && !falloLecturaFicha && (
             <ResumenSalud resumen={resumenSalud({ jugadora: jugadorSeleccionado, fichas, nutricion, bienestar: bienestarJ, carga: cargaJ, hoy: obtenerFechaHoy() })} />
+          )}
+          {!cargandoFicha && !falloLecturaFicha && (
+            <DisponibilidadFicha key={jugadorSeleccionado.id} jugadora={jugadorSeleccionado} fichas={fichas} hoy={obtenerFechaHoy()} />
           )}
 
           {!cargandoFicha && !falloLecturaFicha && (() => {

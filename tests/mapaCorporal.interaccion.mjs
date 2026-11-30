@@ -20,7 +20,7 @@ test('Mapa: SVG, formulario, guardado, historial, resolución, conflictos y acce
   global('__medicosMock', { from(tabla) {
     lecturas.push(tabla)
     const filtros = []; let operacion = null, datos = null
-    const q = { select(){return q},limit(){return q},order(){return q},gte(){return q},in(){return q},eq(k,v){filtros.push([k,v]);return q},insert(d){operacion='insert';datos=d;return q},update(d){operacion='update';datos=d;return q},
+    const q = { select(){return q},limit(){return q},maybeSingle(){return Promise.resolve({data:null,error:null})},order(){return q},gte(){return q},in(){return q},eq(k,v){filtros.push([k,v]);return q},insert(d){operacion='insert';datos=d;return q},update(d){operacion='update';datos=d;return q},
       then(resolve,reject) {
         if (operacion) {
           assert.equal(tabla,'fichas_medicas','Nunca modificar disponibilidad de jugadores desde seguimientos')

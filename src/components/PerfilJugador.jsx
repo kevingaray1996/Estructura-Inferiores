@@ -16,6 +16,8 @@ import PestanasAccesibles from './ui/PestanasAccesibles'
 import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import EstadoContenido from './ui/EstadoContenido'
 import { puedeVerMedicos } from '../utils/mapaCorporal'
+import { leerDisponibilidades, resumenDisponibilidad } from '../utils/disponibilidad'
+import { fechaArgentina } from '../utils/planificacion'
 import './perfil/perfilPremium.css'
 
 import { useEffect, useState } from 'react'
@@ -56,6 +58,14 @@ function PerfilJugador({
   const [cmjHistorial, setCmjHistorial] = useState([])
   const [resumenBienestarMensual, setResumenBienestarMensual] = useState(null)
   const [asistenciaReciente, setAsistenciaReciente] = useState(null)
+
+  const [disponibilidad, setDisponibilidad] = useState(null)
+  // Disponibilidad para entrenar (sin datos clínicos): la ve todo el cuerpo técnico. Si la tabla no está, no aparece.
+  useEffect(() => {
+    let activo = true
+    leerDisponibilidades(supabase, [jugadorId]).then((filas) => { if (activo) setDisponibilidad(resumenDisponibilidad(filas[0], fechaArgentina())) })
+    return () => { activo = false }
+  }, [jugadorId])
 
   const [evaluaciones, setEvaluaciones] = useState([])
   const [criteriosEvaluacion, setCriteriosEvaluacion] = useState([])
@@ -550,7 +560,7 @@ function PerfilJugador({
         historico={<><GraficoTemporadasPerfil estadisticasPorAnio={estadisticasPorAnio} /><ComparativaAnualPerfil estadisticasPorAnio={estadisticasPorAnio} /></>} /> },
       { id: 'evaluaciones', etiqueta: 'Evaluaciones', contenido: <FuentePerfil permitido={puedeConsultarCategoria} fuente={fuentes.evaluaciones?.error ? fuentes.evaluaciones : fuentes.criterios} titulo="Evaluaciones"><EvaluacionesPerfil evaluacionesCargando={evaluacionesCargando} evaluacionesError={evaluacionesError} evaluacionesPorPeriodo={evaluacionesPorPeriodo} criteriosEvaluacion={criteriosEvaluacion} mostrarEvaluaciones={mostrarEvaluaciones} setMostrarEvaluaciones={setMostrarEvaluaciones} periodoAbierto={periodoAbierto} setPeriodoAbierto={setPeriodoAbierto} /></FuentePerfil> },
       { id: 'seguimiento', etiqueta: 'Seguimiento', contenido: <SeguimientoPerfil resumenBienestar={resumenBienestar} disciplinas={areasVisibles} totalAsistenciaMarcada={totalAsistenciaMarcada} resumenAsistencia={resumenAsistencia} sesionesFisicas={sesionesFisicas} datosDistanciaChart={datosDistanciaChart} sesionFisicaSeleccionadaId={sesionFisicaSeleccionadaId} idSesionFisicaPorDefecto={idSesionFisicaPorDefecto} setSesionFisicaSeleccionadaId={setSesionFisicaSeleccionadaId} sesionFisicaSeleccionada={sesionFisicaSeleccionada} fuentes={fuentes} puedeWellness={puedeWellness} puedeFisico={puedeFisico} /> },
-      { id: 'datos', etiqueta: 'Datos', contenido: <DatosPerfil datosPersonales={datosPersonales} jugador={jugador} historialCategorias={historialCategorias} fuenteHistorial={fuentes.historial} puedeMedico={puedeMedico} /> },
+      { id: 'datos', etiqueta: 'Datos', contenido: <DatosPerfil datosPersonales={datosPersonales} jugador={jugador} historialCategorias={historialCategorias} fuenteHistorial={fuentes.historial} puedeMedico={puedeMedico} disponibilidad={disponibilidad} /> },
       { id: 'documentos', etiqueta: 'Documentos', contenido: <DocumentosPerfil onPDF={() => setMostrarPdf(true)} onWellnessPDF={onVerBienestar && puedeWellness && !fuentes.wellness?.error && resumenBienestar ? descargarWellness : null} generandoWellness={generandoWellness} errorWellnessPDF={errorWellnessPDF} fuentesConError={fuentesConError} /> },
     ]} />
     {mostrarPdf && <PdfPerfilModal jugador={jugador} dorsal={dorsal} totales={totales} fichasMedicas={fichasMedicas} historialCategorias={historialCategorias} resumenAsistencia={resumenAsistencia} totalAsistenciaMarcada={totalAsistenciaMarcada} sesionesFisicas={sesionesFisicas} fichasNutricion={fichasNutricion} fichasPsicologicas={fichasPsicologicas} cmjHistorial={cmjHistorial} resumenBienestarMensual={resumenBienestarMensual} asistenciaReciente={asistenciaReciente} onCerrar={() => setMostrarPdf(false)} />}

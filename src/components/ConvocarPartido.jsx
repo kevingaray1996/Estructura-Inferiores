@@ -9,6 +9,8 @@ import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import EstadoVacio from './ui/EstadoVacio'
 import AvisarConvocatoria from './avisos/AvisarConvocatoria'
 import { mensajeError } from '../utils/mensajesError'
+import { leerDisponibilidades, lineaDisponibilidad, resumenDisponibilidad } from '../utils/disponibilidad'
+import { fechaArgentina } from '../utils/planificacion'
 
 function fechaISO(date) {
   const anio = date.getFullYear()
@@ -56,6 +58,7 @@ const statsVacias = {
 function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeAvisar = true }) {
   const [partido, setPartido] = useState(null)
   const [jugadores, setJugadores] = useState([])
+  const [disponibilidades, setDisponibilidades] = useState({}) // jugadorId -> resumen de disponibilidad para entrenar
   const [tab, setTab] = useState('convocados') // 'convocados' | 'formacion' | 'post' | 'destacados'
 
   const [citacionesExistentes, setCitacionesExistentes] = useState([])
@@ -131,6 +134,9 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
     const { data: categoriasData } = await supabase.from('categorias').select('id, es_reserva')
     const { data: jugadoresData } = await obtenerJugadoresDeCategoria(supabase, categoriaId, categoriasData)
     setJugadores(jugadoresData || [])
+    // Disponibilidad para entrenar (sin datos clínicos). Si la tabla no está o no hay permiso, no se muestra nada.
+    const filasDisp = await leerDisponibilidades(supabase, (jugadoresData || []).map((j) => j.id))
+    setDisponibilidades(Object.fromEntries(filasDisp.map((f) => [f.jugador_id, resumenDisponibilidad(f, fechaArgentina())])))
 
     if (partidoData?.fecha && jugadoresData?.length) {
       const { lunesISO, viernesISO } = obtenerRangoSemana(partidoData.fecha)
@@ -560,6 +566,11 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                             <span className="block" style={{ color: textoPartido(estadoInfo.color), fontSize: '10px' }}>
                               {estadoInfo.label}
                               {j.estado_detalle && ` — ${j.estado_detalle}`}
+                            </span>
+                          )}
+                          {disponibilidades[j.id] && disponibilidades[j.id].nivel !== 'normal' && (
+                            <span className="block" style={{ color: disponibilidades[j.id].semaforo === 'rojo' ? P.peligro : textoPartido(P.aviso), fontSize: '10px' }}>
+                              Para entrenar: {lineaDisponibilidad(disponibilidades[j.id], (f) => f.split('-').reverse().slice(0, 2).join('/'))}
                             </span>
                           )}
                           {!estadoInfo && bloqueadoPorInasistencia && (

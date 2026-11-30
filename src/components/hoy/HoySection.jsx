@@ -131,6 +131,26 @@ function TarjetaSemaforo({ bloque, onAbrir }) {
   </Tarjeta>
 }
 
+// Lo que Médicos / Preparación Física / Coordinación le avisan al cuerpo técnico para armar el entrenamiento (sin diagnóstico).
+function TarjetaParaEntrenar({ bloque, onAbrir }) {
+  const grupos = bloque?.estado === 'ok' ? bloque.paraEntrenar : null
+  const total = grupos?.reduce((n, g) => n + g.jugadoras.length, 0)
+  return <Tarjeta id="hoy-para-entrenar" eyebrow={'Entrenamiento' + (grupos ? ` · ${total}` : '')} titulo="Para entrenar hoy">
+    <Aviso bloque={bloque} cargando="Consultando el plantel…" />
+    {grupos && (grupos.length === 0
+      ? <p className="hoy-vacio">Sin avisos: todas entrenan normal.</p>
+      : grupos.map(g => <div key={g.nivel} className="hoy-grupo">
+        <h3 className="hoy-subtitulo">{g.titulo} · {g.jugadoras.length}</h3>
+        <ul className="hoy-lista">{g.jugadoras.map(({ jugadora, nota, vueltaEstimada, vueltaVencida, desactualizada, diasActualizada, cambio, semaforo }) => <FilaJugadora key={jugadora.id} jugadora={jugadora}
+          nivel={semaforo}
+          detalle={[nota, vueltaEstimada ? `vuelta estimada ${fechaCorta(vueltaEstimada)}${vueltaVencida ? ' (ya pasó)' : ''}` : '',
+            cambio ? `cambió ${cambio.dias === 0 ? 'hoy' : `hace ${cambio.dias} ${cambio.dias === 1 ? 'día' : 'días'}`}${cambio.de ? ` (antes: ${cambio.de})` : ''}` : '',
+            desactualizada ? `sin actualizar hace ${diasActualizada} días: confirmar` : ''].filter(Boolean).join(' · ') || undefined}
+          onAbrir={onAbrir} />)}</ul>
+      </div>))}
+  </Tarjeta>
+}
+
 function TarjetaNoDisponibles({ bloque, onAbrir }) {
   const grupos = bloque?.estado === 'ok' ? bloque.noDisponibles : null
   const total = grupos?.reduce((n, g) => n + g.jugadoras.length, 0)
@@ -208,6 +228,7 @@ export default function HoySection({ perfil, onAbrirJugadora, onCambiarSeccion }
     <div className="hoy-grilla">
       <TarjetaWellness bloque={vigente.wellness} onAbrir={onAbrirJugadora} />
       <TarjetaSemaforo bloque={vigente.semaforo} onAbrir={onAbrirJugadora} />
+      <TarjetaParaEntrenar bloque={vigente.plantel} onAbrir={onAbrirJugadora} />
       <TarjetaNoDisponibles bloque={vigente.plantel} onAbrir={onAbrirJugadora} />
       <TarjetaPartido bloque={vigente.partido} onAbrir={() => onCambiarSeccion('partidos')} />
       <TarjetaCumpleanos bloque={vigente.plantel} onAbrir={onAbrirJugadora} />
