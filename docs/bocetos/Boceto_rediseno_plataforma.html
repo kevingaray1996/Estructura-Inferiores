@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boceto · Rediseño de la plataforma</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fondo:#0b0b0a; --sup:#141412; --sup2:#1c1c19; --borde:#2a2a25; --texto:#f3f1e8; --sec:#9a978a; --acento:#f4c400; --sobre:#141200;
+  --ok:#3ecf6e; --alerta:#e8b84a; --mal:#ef4a4a;
+  --titulo:'Barlow Condensed','Arial Narrow',Impact,sans-serif; --cuerpo:'Barlow',system-ui,sans-serif;
+}
+body[data-paleta="grafito"]{--fondo:#121316;--sup:#1a1c20;--sup2:#23262b;--borde:#33363d;--texto:#eef0f3;--sec:#9aa0aa}
+body[data-paleta="claro"]{--fondo:#f3f1e8;--sup:#fff;--sup2:#eae7dc;--borde:#d6d2c4;--texto:#141412;--sec:#5c594e;--acento:#e0b000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:var(--cuerpo);transition:background .3s,color .3s}
+header.top{position:sticky;top:0;z-index:10;background:var(--fondo);border-bottom:1px solid var(--borde);padding:12px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header.top h1{font:italic 900 1.4rem var(--titulo);text-transform:uppercase;margin:0 12px 0 0}
+header.top h1 b{color:var(--acento)}
+.tabs,.paletas{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button,.paletas button{background:var(--sup);color:var(--sec);border:1px solid var(--borde);padding:8px 14px;font:700 .8rem var(--titulo);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border-radius:2px;min-height:40px}
+.tabs button[aria-pressed=true],.paletas button[aria-pressed=true]{background:var(--acento);color:var(--sobre);border-color:var(--acento)}
+.paletas{margin-left:auto;align-items:center}.paletas span{font-size:.75rem;color:var(--sec)}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 80px}
+.pantalla{display:none}.pantalla.on{display:block}
+.nota{background:var(--sup);border-left:3px solid var(--acento);padding:12px 16px;margin:0 0 20px;font-size:.92rem;color:var(--sec);line-height:1.5}
+.nota b{color:var(--texto)}
+h2.sec{font:italic 900 2.2rem var(--titulo);text-transform:uppercase;margin:24px 0 10px;border-bottom:1px solid var(--borde);padding-bottom:6px}
+h2.sec i{color:var(--acento);font-size:1.4rem;margin-left:8px}
+.eyebrow{font:700 .75rem var(--titulo);letter-spacing:.16em;text-transform:uppercase;color:var(--sec);margin:0}.eyebrow b{color:var(--acento)}
+/* ---------- PLANTEL ---------- */
+.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.carta{position:relative;aspect-ratio:3/4;overflow:hidden;border:0;padding:0;background:var(--sup2);color:#f3f1e8;cursor:pointer;border-radius:2px;text-align:left;isolation:isolate}
+.carta .foto{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,#d8d6cc 0%,#b9b6a8 55%,#8a877a 100%);transition:filter .45s,opacity .45s,transform .6s}
+.carta.am .foto{background:linear-gradient(180deg,#e6d89a 0%,#c9a82a 60%,#7a6410 100%)}
+.carta .foto::after{content:"";position:absolute;left:50%;top:16%;width:42%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.28);transform:translateX(-50%)}
+.carta::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.5) 34%,transparent 60%)}
+.carta .tx{position:absolute;inset:auto 0 0;padding:10px}
+.carta .dor{display:block;font:italic 900 1.9rem/0.9 var(--titulo);color:var(--acento)}
+.carta .ap{display:block;font:italic 900 1.3rem/1 var(--titulo);text-transform:uppercase}
+.carta small{display:block;margin-top:3px;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:#cfcdc0}
+.carta .est{position:absolute;top:8px;right:8px;background:var(--acento);color:var(--sobre);font:700 .62rem var(--titulo);letter-spacing:.12em;padding:2px 7px;text-transform:uppercase}
+.carta .est.les{background:var(--mal);color:#fff}
+.grilla.apagado .carta .foto{filter:grayscale(1) brightness(.42) contrast(1.05)}
+.grilla.apagado .carta .dor{color:#8c8a7e}
+.grilla.apagado .carta{transition:box-shadow .3s}
+.grilla.apagado .carta:is(:hover,:focus-visible,.activa) .foto{filter:none;transform:scale(1.04)}
+.grilla.apagado .carta:is(:hover,:focus-visible,.activa) .dor{color:var(--acento)}
+.grilla.apagado .carta:is(:hover,:focus-visible,.activa){box-shadow:inset 0 -4px 0 var(--acento)}
+.cont{display:flex;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.cont button{background:var(--sup);border:1px solid var(--borde);color:var(--texto);padding:8px 14px;font:700 .8rem var(--titulo);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;min-height:40px}
+.cont button[aria-pressed=true]{border-color:var(--acento);color:var(--acento)}
+/* ---------- INICIO ---------- */
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+.panel{background:var(--sup);border:1px solid var(--borde);padding:16px;border-radius:2px}
+.panel h3{margin:4px 0 8px;font:italic 900 1.5rem var(--titulo);text-transform:uppercase}
+.proximo{background:linear-gradient(120deg,var(--sup) 40%,rgba(244,196,0,.14));display:flex;flex-direction:column;justify-content:space-between;min-height:170px}
+.proximo .rival{font:italic 900 2.6rem/1 var(--titulo);text-transform:uppercase}
+.cuenta{display:flex;gap:10px;margin-top:10px}.cuenta div{background:var(--fondo);padding:6px 12px;text-align:center}.cuenta b{display:block;font:900 1.6rem var(--titulo);color:var(--acento)}.cuenta span{font-size:.62rem;color:var(--sec);letter-spacing:.1em;text-transform:uppercase}
+.franja{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--borde);margin:12px 0}
+.franja div{background:var(--sup);padding:12px}.franja b{display:block;font:italic 900 2.1rem/1 var(--titulo)}.franja span{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sec)}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fila{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--borde);font-size:.9rem}
+.av{width:30px;height:30px;border-radius:50%;background:var(--sup2);display:grid;place-items:center;font:700 .7rem var(--titulo);color:var(--acento);flex:none}
+.pill{margin-left:auto;font:700 .65rem var(--titulo);letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.p-ok{background:rgba(62,207,110,.16);color:var(--ok)}.p-al{background:rgba(232,184,74,.16);color:var(--alerta)}.p-ma{background:rgba(239,74,74,.16);color:var(--mal)}
+.barra{height:6px;background:var(--sup2);border-radius:9px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--acento)}
+/* ---------- PARTIDOS ---------- */
+.partidos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.partido{background:var(--sup);border:1px solid var(--borde);padding:14px 14px 14px 18px;position:relative;overflow:hidden;cursor:pointer;transition:transform .25s,border-color .25s}
+.partido:hover{transform:translateY(-3px);border-color:var(--acento)}
+.partido::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--borde))}
+.partido.g{--c:var(--ok)}.partido.e{--c:var(--alerta)}.partido.p{--c:var(--mal)}
+.partido .m{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:8px}
+.partido .eq{font:italic 900 1.15rem var(--titulo);text-transform:uppercase}
+.partido .gol{font:italic 900 2.4rem var(--titulo);color:var(--acento);white-space:nowrap}
+.partido .ft{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:.7rem;border:1px solid var(--borde);padding:3px 8px;color:var(--sec);border-radius:99px}
+/* ---------- FISICO ---------- */
+.semaforo{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.jug{background:var(--sup);border:1px solid var(--borde);padding:10px 12px;border-left:4px solid var(--c)}
+.jug.v{--c:var(--ok)}.jug.a{--c:var(--alerta)}.jug.r{--c:var(--mal)}
+.jug b{font:italic 900 1.1rem var(--titulo);text-transform:uppercase}.jug small{display:block;color:var(--sec);font-size:.75rem}
+/* ---------- CELULAR ---------- */
+.tel-wrap{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.tel{width:300px;height:600px;border:8px solid #2a2a25;border-radius:34px;background:var(--fondo);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.tel .cab{padding:14px 14px 8px}.tel .cab h4{margin:2px 0 0;font:italic 900 1.7rem var(--titulo);text-transform:uppercase}
+.tel .cuerpo{flex:1;overflow:auto;padding:0 14px}
+.tel .nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--sup);border-top:1px solid var(--borde);padding:6px 4px 10px}
+.tel .nav button{background:none;border:0;color:var(--sec);font:700 .62rem var(--titulo);letter-spacing:.08em;text-transform:uppercase;display:grid;gap:3px;justify-items:center;cursor:pointer;min-height:44px}
+.tel .nav button.on{color:var(--acento)}.tel .nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.tel .hoja{position:absolute;left:0;right:0;bottom:0;background:var(--sup2);border-top:2px solid var(--acento);border-radius:18px 18px 0 0;padding:10px 14px 16px;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);max-height:70%;overflow:auto}
+.tel .hoja.on{transform:none}.tel .hoja .asa{width:44px;height:4px;background:var(--borde);border-radius:9px;margin:0 auto 10px;cursor:pointer}
+.tel .hoja a{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--borde);font:700 .95rem var(--titulo);letter-spacing:.06em;text-transform:uppercase}
+.tel .hoja h5{margin:0 0 6px;font:700 .72rem var(--titulo);letter-spacing:.16em;color:var(--acento);text-transform:uppercase}
+@media(max-width:820px){.hero,.tres{grid-template-columns:1fr}.franja{grid-template-columns:repeat(2,1fr)}.paletas{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-paleta="club">
+<header class="top">
+  <h1>Club <b>Comunicaciones</b> · Boceto</h1>
+  <div class="tabs" id="tabs">
+    <button aria-pressed="true" data-p="plantel">1 · Plantel</button>
+    <button aria-pressed="false" data-p="inicio">2 · Inicio</button>
+    <button aria-pressed="false" data-p="partidos">3 · Partidos</button>
+    <button aria-pressed="false" data-p="fisico">4 · Físico / Wellness</button>
+    <button aria-pressed="false" data-p="celu">5 · Celular</button>
+  </div>
+  <div class="paletas" id="paletas"><span>Colores:</span>
+    <button aria-pressed="true" data-c="club">Club (actual)</button>
+    <button aria-pressed="false" data-c="grafito">Grafito</button>
+    <button aria-pressed="false" data-c="claro">Claro</button>
+  </div>
+</header>
+<main>
+
+<section class="pantalla on" id="p-plantel">
+  <p class="nota"><b>Lo que pediste:</b> todas las jugadoras apagadas (blanco y negro, oscuras) y <b>solo se prende en color la que pasás el mouse o tocás</b>. Probalo: pasá el mouse por encima. En el celular (sin mouse) la carta se prende al apoyar el dedo y al soltar abre la ficha. Con el primer botón comparás con cómo está hoy. (Nombres inventados; las fotos reales las pone la app.)</p>
+  <div class="cont"><button id="modo" aria-pressed="true">Modo apagado: SÍ</button><button id="est" aria-pressed="false">Tocar = dejar prendida (celu)</button></div>
+  <div class="grilla apagado" id="g1">
+    <h2 class="sec" style="grid-column:1/-1;margin:6px 0 0">Arqueras <i>2</i></h2>
+    <button class="carta"><span class="foto"></span><span class="est">No disponible</span><span class="tx"><span class="dor">1</span><span class="ap">Lopez</span><small>Arquera</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">12</span><span class="ap">Ramos</span><small>Arquera</small></span></button>
+    <h2 class="sec" style="grid-column:1/-1;margin:14px 0 0">Defensoras <i>6</i></h2>
+    <button class="carta am"><span class="foto"></span><span class="est les">Lesionada</span><span class="tx"><span class="dor">2</span><span class="ap">Pérez</span><small>Lateral derecho</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">3</span><span class="ap">Suárez</span><small>Defensor central</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">4</span><span class="ap">Díaz</span><small>Defensor central</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="est">No disponible</span><span class="tx"><span class="dor">6</span><span class="ap">Acosta</span><small>Lateral izquierdo</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">13</span><span class="ap">Vega</span><small>Lateral derecho</small></span></button>
+    <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">16</span><span class="ap">Ortiz</span><small>Defensor central</small></span></button>
+  </div>
+</section>
+
+<section class="pantalla" id="p-inicio">
+  <p class="nota"><b>Idea:</b> el Inicio responde 3 preguntas en este orden: <b>¿cuándo juega?</b> (cuenta regresiva grande), <b>¿cómo estamos?</b> (4 números) y <b>¿a quién miro hoy?</b> (alertas con semáforo). Todo lo demás baja y se achica.</p>
+  <div class="hero">
+    <div class="panel proximo"><div><p class="eyebrow">Próximo partido · <b>Sáb 14 dic · 15:00</b></p><div class="rival">vs Club Ejemplo</div></div>
+      <div class="cuenta"><div><b>04</b><span>días</span></div><div><b>18</b><span>horas</span></div><div><b>22</b><span>min</span></div></div></div>
+    <div class="panel"><p class="eyebrow">Wellness · <b>Hoy</b></p><h3>12 de 14 respondieron</h3>
+      <div class="barra"><i style="width:86%"></i></div>
+      <div class="fila"><span class="av">AB</span>Jugadora A<span class="pill p-ma">Alerta alta</span></div>
+      <div class="fila"><span class="av">CD</span>Jugadora B<span class="pill p-al">Seguimiento</span></div></div>
+  </div>
+  <div class="franja"><div><b>3°</b><span>Posición</span></div><div><b>18</b><span>Puntos</span></div><div><b>9</b><span>Partidos</span></div><div><b style="color:var(--mal)">3</b><span>Lesionadas</span></div></div>
+  <div class="tres">
+    <div class="panel"><p class="eyebrow">Semáforo · <b>3</b></p><h3>Requieren atención</h3>
+      <div class="fila"><span class="av">EF</span>Jugadora C<span class="pill p-ma">Lesionada</span></div>
+      <div class="fila"><span class="av">GH</span>Jugadora D<span class="pill p-al">Molestia</span></div>
+      <div class="fila"><span class="av">IJ</span>Jugadora E<span class="pill p-ma">Lesionada</span></div></div>
+    <div class="panel"><p class="eyebrow">Racha · <b>Últimos 5</b></p><h3>V · V · E · D · V</h3>
+      <div class="cuenta"><div><b style="color:var(--ok)">V</b><span>2-0</span></div><div><b style="color:var(--ok)">V</b><span>1-0</span></div><div><b style="color:var(--alerta)">E</b><span>1-1</span></div></div></div>
+    <div class="panel"><p class="eyebrow">Agenda · <b>Hoy</b></p><h3>Entrenamiento 18:00</h3>
+      <div class="fila">Fuerza + pelota parada<span class="pill p-ok">Publicado</span></div>
+      <div class="fila">Reunión cuerpo técnico<span class="pill p-al">Borrador</span></div></div>
+  </div>
+</section>
+
+<section class="pantalla" id="p-partidos">
+  <p class="nota"><b>Idea:</b> cada partido es una tarjeta con <b>franja de color a la izquierda</b> (verde ganado, amarillo empate, rojo perdido) y el marcador grande en amarillo. Al pasar el mouse sube un poquito. Se entiende de un vistazo sin leer.</p>
+  <div class="partidos">
+    <div class="partido g"><p class="eyebrow">Sáb 7 dic · <b>Local</b></p><div class="m"><span class="eq">Comunicaciones</span><span class="gol">2 – 0</span><span class="eq">Rival Uno</span></div><div class="ft"><span class="chip">Torneo Apertura</span><span class="chip">Informe listo</span></div></div>
+    <div class="partido e"><p class="eyebrow">Sáb 30 nov · <b>Visitante</b></p><div class="m"><span class="eq">Rival Dos</span><span class="gol">1 – 1</span><span class="eq">Comunicaciones</span></div><div class="ft"><span class="chip">Torneo Apertura</span><span class="chip">Sin video</span></div></div>
+    <div class="partido p"><p class="eyebrow">Sáb 23 nov · <b>Local</b></p><div class="m"><span class="eq">Comunicaciones</span><span class="gol">0 – 3</span><span class="eq">Rival Tres</span></div><div class="ft"><span class="chip">Torneo Apertura</span><span class="chip">Informe listo</span></div></div>
+  </div>
+</section>
+
+<section class="pantalla" id="p-fisico">
+  <p class="nota"><b>Idea:</b> en vez de tablas, <b>una tarjeta por jugadora con el color del semáforo</b> a un costado. Verde: bien. Amarillo: seguir. Rojo: atender. Se filtra por color y se ve todo el plantel de una mirada, también en el celu.</p>
+  <div class="cont"><button aria-pressed="true">Todas</button><button aria-pressed="false">Rojas</button><button aria-pressed="false">Amarillas</button><button aria-pressed="false">Verdes</button></div>
+  <div class="semaforo">
+    <div class="jug v"><b>Jugadora 1</b><small>Carga 62% · Sueño 4.2</small><div class="barra"><i style="width:62%"></i></div></div>
+    <div class="jug a"><b>Jugadora 2</b><small>Carga 81% · Fatiga 4</small><div class="barra"><i style="width:81%"></i></div></div>
+    <div class="jug r"><b>Jugadora 3</b><small>Carga 96% · Dolor 5</small><div class="barra"><i style="width:96%;background:var(--mal)"></i></div></div>
+    <div class="jug v"><b>Jugadora 4</b><small>Carga 55% · Sueño 4.5</small><div class="barra"><i style="width:55%"></i></div></div>
+    <div class="jug a"><b>Jugadora 5</b><small>Carga 78% · Estrés 4</small><div class="barra"><i style="width:78%"></i></div></div>
+    <div class="jug v"><b>Jugadora 6</b><small>Carga 60% · Ánimo 4</small><div class="barra"><i style="width:60%"></i></div></div>
+  </div>
+</section>
+
+<section class="pantalla" id="p-celu">
+  <p class="nota"><b>Idea para el celular (lo que más usa el cuerpo técnico):</b> una <b>barra de abajo con 4 accesos fijos</b> (Hoy, Plantel, Partidos, Asistencia) y un quinto botón <b>«Más»</b> que abre una hoja que sube desde abajo con todas las secciones agrupadas. Hoy el menú está arriba, lejos del pulgar. Tocá «Más» en el teléfono.</p>
+  <div class="tel-wrap">
+    <div class="tel">
+      <div class="cab"><p class="eyebrow">Mié 9 dic · <b>Hoy</b></p><h4>Plantel</h4></div>
+      <div class="cuerpo"><div class="grilla apagado" style="grid-template-columns:1fr 1fr;gap:8px">
+        <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">2</span><span class="ap">Pérez</span><small>Lateral</small></span></button>
+        <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">3</span><span class="ap">Suárez</span><small>Central</small></span></button>
+        <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">4</span><span class="ap">Díaz</span><small>Central</small></span></button>
+        <button class="carta am"><span class="foto"></span><span class="tx"><span class="dor">6</span><span class="ap">Acosta</span><small>Lateral</small></span></button>
+      </div></div>
+      <nav class="nav">
+        <button><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
+        <button class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-4-5.5"/></svg>Plantel</button>
+        <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/></svg>Partidos</button>
+        <button><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Asistencia</button>
+        <button id="mas"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más</button>
+      </nav>
+      <div class="hoja" id="hoja"><div class="asa"></div>
+        <h5>Rendimiento</h5><a>Físico</a><a>Médicos</a><a>Wellness</a><a>Nutrición</a>
+        <h5 style="margin-top:12px">Planificación</h5><a>Calendario</a><a>Entrenamientos</a>
+        <h5 style="margin-top:12px">Gestión</h5><a>Informes</a><a>Usuarios</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+const $=(s,c=document)=>c.querySelector(s),$$=(s,c=document)=>[...c.querySelectorAll(s)];
+$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('.pantalla').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p))});
+$$('#paletas button').forEach(b=>b.onclick=()=>{$$('#paletas button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.body.dataset.paleta=b.dataset.c});
+$('#modo').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);e.target.textContent='Modo apagado: '+(on?'SÍ':'NO (como hoy)');$('#g1').classList.toggle('apagado',on)};
+let dejar=false;$('#est').onclick=e=>{dejar=!dejar;e.target.setAttribute('aria-pressed',dejar)};
+$$('.grilla .carta').forEach(c=>{
+  c.addEventListener('pointerdown',()=>c.classList.add('activa'));
+  const soltar=()=>{ if(!dejar) c.classList.remove('activa') };
+  c.addEventListener('pointerup',soltar);c.addEventListener('pointerleave',soltar);c.addEventListener('pointercancel',soltar);
+});
+$('#mas').onclick=()=>$('#hoja').classList.toggle('on');
+$('#hoja .asa').onclick=()=>$('#hoja').classList.remove('on');
+</script>
+</body>
+</html>
