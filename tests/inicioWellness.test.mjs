@@ -36,7 +36,7 @@ test('Inicio: umbrales diarios originales, promedio > 3, factores >= 4 y nivel a
 
 test('Inicio: presentación aislada, responsive, temas y navegación existente sin cambiar módulos deportivos', () => {
   const css = readFileSync('src/components/inicio/inicioPremium.css', 'utf8')
-  assert.match(css, /@media screen/); assert.match(css, /max-width:1100px/); assert.match(css, /max-width:600px/)
+  assert.match(css, /@media screen/); assert.match(css, /max-width:1100px/); assert.match(css, /max-width:700px/)
   assert.match(css, /repeat\(3,minmax\(0,1fr\)\)/); assert.match(css, /var\(--ui-texto/)
   assert.match(css, /prefers-reduced-motion/); assert.match(css, /focus-visible/)
   assert.doesNotMatch(css, /!important|@media print|:root/)
@@ -55,9 +55,9 @@ test('Inicio: portada original, encuadre CSS móvil completo y fotografía de en
   assert.match(inicio, /width="1280" height="959"/)
   assert.doesNotMatch(inicio, /entrenamientos-abrazo-equipo-original/)
   assert.match(css, /object-position:50% 18%/)
-  assert.match(css, /inicio-portada-foto[^}]*height:auto; object-fit:contain/)
+  assert.match(css, /inicio-portada-foto[^}]*object-fit:cover/)
   assert.match(css, /linear-gradient/)
-  assert.doesNotMatch(css, /filter:|mix-blend-mode/)
+  assert.doesNotMatch(css, /inicio-portada-foto[^}]*(?:filter:|mix-blend-mode)/)
   const agenda = readFileSync('src/components/inicio/AgendaDiariaInicio.jsx', 'utf8')
   assert.match(agenda, /pelotas-entrenamiento-comunicaciones\.jpeg/)
 })

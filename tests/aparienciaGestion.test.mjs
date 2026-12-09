@@ -59,6 +59,9 @@ test('Render de Gestion y Salud sin conexion a Supabase ni efectos de guardado',
       load(id) { if (id === '\0gestion-supabase-simulado') return `export const supabase = { from() { throw Error('No se permiten consultas'); } };` },
     }],
   })
+  // El panel de cuentas arma un enlace con window.location al dibujarse; sin navegador hace falta uno mínimo.
+  const antesWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { value: { location: { origin: 'https://comunicaciones.test' } }, configurable: true, writable: true })
   try {
     for (const nombre of nombres) {
       const { default: Componente } = await server.ssrLoadModule(`/src/components/${nombre}Section.jsx`)
@@ -77,5 +80,8 @@ test('Render de Gestion y Salud sin conexion a Supabase ni efectos de guardado',
     assert.equal(textoGestion(COLORES.peligro), COLORES.peligro)
     assert.match(textoSobreEstado(COLORES.acento), /--gestion-estado-claro-texto/)
     assert.match(textoSobreEstado(COLORES.peligro), /--gestion-estado-texto/)
-  } finally { await server.close() }
+  } finally {
+    if (antesWindow) Object.defineProperty(globalThis, 'window', antesWindow); else delete globalThis.window
+    await server.close()
+  }
 })

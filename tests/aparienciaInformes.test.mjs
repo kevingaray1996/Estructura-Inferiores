@@ -36,7 +36,6 @@ test('Informes conserva las consultas disponibles por rol y renderiza tablas y e
     load(id) {if (id === '\0informes-supabase-simulado') return `export const supabase = {from() {throw Error('No se permiten consultas');}};`},
     transform(code, id) {
       const path = id.replaceAll('\\', '/')
-      if (path.endsWith('/InicioSection.jsx')) return code + '\nexport { EtiquetaEstado };'
       if (!path.endsWith('/InformesAutomaticosSection.jsx')) return
       return code.replace('const [cargando, setCargando] = useState(true)', 'const [cargando, setCargando] = useState(false)').replace("const [consulta, setConsulta] = useState('minutos')", 'const [consulta, setConsulta] = useState(consultaPrueba)').replace("const [error, setError] = useState('')", 'const [error, setError] = useState(errorPrueba)').replace('const [jugadoras, setJugadoras] = useState([])', "const [jugadoras, setJugadoras] = useState([{id: 'j', nombre: 'Ana', apellido: 'Prueba'}, {id:'sin',nombre:'Sin',apellido:'Minutos'}])").replace('const [estadisticas, setEstadisticas] = useState([])', "const [estadisticas, setEstadisticas] = useState([{jugador_id:'j', minutos_jugados:90, goles:2, asistencias:1, partidos:{fecha:'2026-10-26'}}])").replace('const [fichasMedicas, setFichasMedicas] = useState([])', "const [fichasMedicas, setFichasMedicas] = useState([{jugador_id:'j', fecha:'2026-10-26', recuperado:false}])") + "\nlet consultaPrueba='minutos', errorPrueba=''; export function escenarioPrueba(c,e=''){consultaPrueba=c;errorPrueba=e;}"
     },
@@ -63,9 +62,6 @@ test('Informes conserva las consultas disponibles por rol y renderiza tablas y e
     }
     module.escenarioPrueba('minutos','Error de prueba')
     assert.match(render(module.default,'coordinacion'), /--plantel-error-texto/)
-    const {EtiquetaEstado} = await server.ssrLoadModule('/src/components/InicioSection.jsx')
-    const etiqueta = renderToStaticMarkup(createElement(EtiquetaEstado,{color:'var(--inicio-tenue, #858585)'},'Sin resultado'))
-    assert.match(etiqueta,/color-mix/)
-    assert.doesNotMatch(etiqueta,/\)16|\)45/)
+    // EtiquetaEstado ya no existe en Inicio (cabecera rediseñada); la mezcla de colores translúcidos se verifica con tintePlantel arriba.
   } finally {await server.close()}
 })
