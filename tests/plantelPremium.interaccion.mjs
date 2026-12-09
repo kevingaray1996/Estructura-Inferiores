@@ -40,7 +40,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', plugins: [{ name: 'plantel-premium-mocks', enforce: 'pre',
     resolveId(s) {
       if (s.endsWith('/supabaseClient')) return '\0plantel-premium-db'
-      if (s.endsWith('/generarPlantelPDF')) return '\0plantel-premium-pdf'
+      if (s.endsWith('/generarPlantelPDF') || s.endsWith('/herramientasDiferidas')) return '\0plantel-premium-pdf'
       if (s.endsWith('/PerfilJugador')) return '\0plantel-premium-perfil'
       if (s.endsWith('/AgregarJugador')) return '\0plantel-premium-alta'
       if (s.endsWith('/CargaMasiva')) return '\0plantel-premium-masiva'
@@ -74,7 +74,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
     }
     await act(async () => { root.render(h(Proveedor, null, h(Ejemplo))); await Promise.resolve() })
     assert.deepEqual(ids(), ['arq', 'def', 'lat', 'mc'])
-    assert.match(document.querySelector('#grupo-arqueras').parentElement.textContent, /ARQUERAS\(1\)/)
+    assert.match(document.querySelector('#grupo-arqueras').parentElement.textContent, /Arqueras\s*1/i)
     const lecturasAntes = consultas.length
     const tabRendimiento = document.querySelector('[role="tab"][id$="rendimiento"]')
     await click(tabRendimiento)
@@ -106,7 +106,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
     await click(botones('Limpiar filtros')[0])
     await escribir('Beatriz'); assert.deepEqual(ids(), ['def'])
     await click(botones('Limpiar filtros')[0]); await escribir('imposible')
-    assert.equal(ids().length, 0); assert.match(document.body.textContent, /No hay jugadoras para mostrar/)
+    assert.equal(ids().length, 0); assert.match(document.body.textContent, /Ninguna jugadora con estos filtros/)
     await click(botones('Limpiar filtros')[0])
     await click(document.querySelector('[data-jugadora-id="arq"]')); assert.equal(perfiles.at(-1), 'arq')
     await click(document.querySelector('[role="tab"][id$="rendimiento"]'))
@@ -118,7 +118,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
     await click(botones('4-2-3-1')[0]); assert.equal(botones('4-2-3-1')[0].getAttribute('aria-pressed'), 'true')
     await click(botones('4-4-2')[0]); assert.deepEqual(puestos(), iniciales)
     assert.match(cancha.textContent, /No representa una convocatoria oficial/)
-    await click(botones('↓ Descargar PDF')[0]); assert.equal(pdf, 1)
+    await click(botones('Descargar PDF')[0]); assert.equal(pdf, 1)
     await click(botones('+ Nueva jugadora')[0]); await click(botones('Carga masiva')[0]); assert.equal(nuevo, 1); assert.equal(masiva, 1)
     assert.equal(document.querySelector('[data-jugadora-id]').tagName, 'BUTTON')
     assert.ok(consultas.filter(q => q.tabla === 'jugadores').every(q => q.filtros.some(([k, v]) => k === 'categoria_id' && v === 'primera')))
@@ -135,7 +135,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
     assert.equal(document.querySelector('#plantel-busqueda').value, 'Beatriz')
     assert.deepEqual(ids(), ['def'], 'Volver del perfil conserva la búsqueda de la galería')
     sinJugadoras = true; await montar({}); assert.equal(ids().length, 0)
-    assert.match(document.body.textContent, /No hay jugadoras para mostrar/)
+    assert.match(document.body.textContent, /Ninguna jugadora con estos filtros/)
     sinJugadoras = false; errorCarga = { code: '42501' }; await montar({})
     assert.match(document.querySelector('[role="alert"]').textContent, /No se pudo cargar el plantel/)
     errorCarga = null; demorar = true; await montar({})

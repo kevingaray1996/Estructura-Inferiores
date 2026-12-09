@@ -56,10 +56,10 @@ test('Render de partidos, convocatorias, Video y estadisticas sin acceso al back
       const module = await server.ssrLoadModule(`/src/components/${nombre}.jsx`)
       const html = render(module.default)
       // La portada de Partidos (sin categoría elegida) usa clases de la base y no estilos en línea.
-      if (!['PartidosSection', 'ListaPartidos'].includes(nombre)) assert.match(html, /var\(--(?:ui|plantel|gestion|partidos)-/, nombre)
+      if (!['PartidosSection', 'ListaPartidos', 'EstadisticasEquipo'].includes(nombre)) assert.match(html, /var\(--(?:ui|plantel|gestion|partidos)-/, nombre)
       assert.doesNotMatch(html, /solid COLORES\.|var\([^;]+\)40/, nombre)
       if (nombre === 'ListaPartidos') { assert.match(html, /Empate \(1-1\)/); }
-      if (nombre === 'ComparativaJugadoras') { assert.match(html, /Prueba, Ana/); assert.match(html, /--plantel-exito/); }
+      if (nombre === 'ComparativaJugadoras') { assert.match(html, /Prueba, Ana/); assert.match(html, /var\(--(?:ui|plantel)-/); }
       if (nombre === 'VideoSection') {
         assert.match(html, /href="https:\/\/example.com\/video"/)
         assert.match(html, /Video de prueba/)

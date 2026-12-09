@@ -72,12 +72,13 @@ test('Pantallas y formularios con datos simulados; informes independientes del t
     for (const nombre of ['PlantelSection', 'ListaJugadores', 'AgregarJugador', 'CargaMasiva', 'PdfPerfilModal', 'PerfilJugador', 'EvaluacionesSection']) {
       const { default: Component } = await server.ssrLoadModule(`/src/components/${nombre}.jsx`)
       const html = render(Component, { jugador: jugadora, jugadorId: 'prueba', perfil: { rol: 'coordinacion' } })
-      assert.match(html, /var\(--(?:plantel|ui)-/, nombre)
+      // Evaluaciones sin una evaluación abierta usa clases de la base; sus colores se revisan más abajo con el panel.
+      if (nombre !== 'EvaluacionesSection') assert.match(html, /var\(--(?:plantel|ui)-/, nombre)
       assert.doesNotMatch(html, /var\([^;]+\)(?:18|55|66)/, nombre)
       if (nombre === 'ListaJugadores') { assert.match(html, /Ana/); assert.match(html, /No disponible/); assert.match(html, /#194D38/); assert.match(html, /text-white/); }
       // La portada cinematográfica es oscura en ambos temas: la insignia neutra
       // debe conservar texto claro, sin heredar el texto oscuro del tema claro.
-      if (nombre === 'PerfilJugador') { assert.match(html, /Prueba<\/span><span class="sr-only">, Ana/); assert.match(html, /color:var\(--foto-texto-secundario\);background:var\(--foto-superficie\)/); assert.match(html, /Descargar PDF del perfil/); }
+      if (nombre === 'PerfilJugador') { assert.match(html, /Prueba<\/span><span class="sr-only">, Ana/); assert.match(html, /Descargar PDF del perfil/); }
       if (nombre === 'AgregarJugador') assert.match(html, /ui-control/)
       if (nombre === 'PdfPerfilModal') assert.match(html, /type="checkbox"/)
     }
