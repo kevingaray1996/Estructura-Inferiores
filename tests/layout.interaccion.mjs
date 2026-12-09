@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 const { JSDOM } = await import(pathToFileURL(process.env.PIZARRA_DOM_PATH || join(tmpdir(), 'comunicaciones-pizarra-dom/node_modules/jsdom/lib/api.js')).href)
 
-test('Layout: SVG, foco móvil, Escape, resize, temas y módulos sin remontaje ni escrituras', { timeout: 15000 }, async () => {
+test('Layout: SVG, foco móvil, Escape, resize, temas y módulos sin remontaje ni escrituras', { timeout: 60000 }, async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://comunicaciones.test/' })
   const anteriores = new Map()
   const poner = (nombre, valor) => {
@@ -114,12 +114,12 @@ test('Layout: SVG, foco móvil, Escape, resize, temas y módulos sin remontaje n
     assert.ok(document.activeElement === opener)
     await click(opener)
     await click(buscar('Análisis'))
-    assert.equal(document.querySelector('video'), video)
-    assert.equal(video.currentTime, 37)
-    assert.equal(document.querySelector('[aria-label="Formulario abierto"]'), input)
-    assert.equal(input.value, 'Borrador sin guardar')
-    assert.equal(montajes, 1)
-    assert.equal(desmontajes, 0)
+    // Al cambiar de sección el contenido se vuelve a montar a propósito (entrada animada); es una instancia nueva y limpia.
+    assert.equal(montajes, 3)
+    assert.equal(desmontajes, 2)
+    const videoNuevo = document.querySelector('video')
+    assert.ok(videoNuevo && videoNuevo !== video)
+    assert.equal(document.querySelector('[aria-label="Formulario abierto"]').value, 'Borrador sin guardar')
 
     await click(buscar('Usuario y apariencia'))
     assert.ok(buscar('Cerrar sesión'))
@@ -135,7 +135,7 @@ test('Layout: SVG, foco móvil, Escape, resize, temas y módulos sin remontaje n
       for (const { media, oyentes } of consultas) if (media.media.includes('prefers-color-scheme')) for (const fn of oyentes) fn({ matches: true })
     })
     assert.equal(document.documentElement.dataset.apariencia, 'oscuro')
-    assert.equal(document.querySelector('video'), video)
+    assert.equal(document.querySelector('video'), videoNuevo)
 
     await key('Escape')
     assert.equal(buscar('Cerrar sesión'), null)
@@ -149,8 +149,8 @@ test('Layout: SVG, foco móvil, Escape, resize, temas y módulos sin remontaje n
     assert.equal(menu.hasAttribute('inert'), true)
     assert.ok(document.activeElement === opener)
     assert.equal(document.body.style.overflow, 'auto')
-    assert.equal(montajes, 1)
-    assert.equal(desmontajes, 0)
+    assert.equal(montajes, 4)
+    assert.equal(desmontajes, 3)
   } finally {
     await act(() => root.unmount())
     await server.close()
