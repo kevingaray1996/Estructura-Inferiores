@@ -31,12 +31,12 @@ test('Partidos Premium: indicadores reales, marcadores local/visitante, acciones
   const server = await crearServidorVitePrueba({ server: { middlewareMode: true, hmr: false }, appType: 'custom', plugins: [{ name: 'partidos-premium-mock', enforce: 'pre',
     resolveId(id) {
       if (id.endsWith('/supabaseClient')) return '\0premium-db'
-      if (id.endsWith('/generarCitacion')) return '\0premium-citacion'
+      if (id.endsWith('/generarCitacion') || id.endsWith('/herramientasDiferidas')) return '\0premium-citacion'
       if (id.endsWith('/generarImagenCitacion')) return '\0premium-imagen'
       if (id.endsWith('/exportarEstadisticas')) return '\0premium-exportar'
     }, load(id) {
       if (id === '\0premium-db') return 'export const supabase=globalThis.__partidosPremiumDB'
-      if (id === '\0premium-citacion') return "export const generarCitacionPDF=(...args)=>globalThis.__partidosPremiumExportar('pdf-citacion',...args)"
+      if (id === '\0premium-citacion') return "export const generarCitacionPDF=(...args)=>globalThis.__partidosPremiumExportar('pdf-citacion',...args);export const generarImagenCitacion=(...args)=>globalThis.__partidosPremiumExportar('imagen-citacion',...args)"
       if (id === '\0premium-imagen') return "export const generarImagenCitacion=(...args)=>globalThis.__partidosPremiumExportar('imagen-citacion',...args)"
       if (id === '\0premium-exportar') return "export const exportarEstadisticasPDF=(...args)=>globalThis.__partidosPremiumExportar('pdf-estadisticas',...args);export const exportarEstadisticasCSV=(...args)=>globalThis.__partidosPremiumExportar('csv-estadisticas',...args)"
     },
@@ -47,21 +47,27 @@ test('Partidos Premium: indicadores reales, marcadores local/visitante, acciones
     const { default: Lista } = await server.ssrLoadModule('/src/components/ListaPartidos.jsx')
     const callback = nombre => id => eventos.push([nombre, id])
     await act(async () => { root.render(h(Lista, { categoriaId: 'c', categoriaNombre: 'Primera', onElegirPartido: callback('abrir'), onNuevoPartido: callback('nuevo'), onGestionarEquipos: callback('equipos'), onVerEstadisticas: callback('estadisticas'), onEditarPartido: callback('editar'), onVerComparativa: callback('comparativa') })); await Promise.resolve() })
-    assert.deepEqual([...document.querySelectorAll('.partidos-indicadores strong')].map(n => n.textContent), ['1', '1', '1'])
-    assert.match(document.querySelector('.partidos-contexto').textContent, /1 pendientes/)
+    assert.deepEqual([...document.querySelectorAll('.dp-franja-valor')].map(n => n.textContent.replace(/\s+/g, '')), ['3', '1-1-1', '4-3', '44%'])
     const tarjeta = document.querySelector('[data-partido-id="victoria"]')
-    assert.deepEqual([...tarjeta.querySelectorAll('.partido-equipo strong')].map(n => n.textContent), ['Rival uno', 'Comunicaciones'])
-    assert.equal(tarjeta.querySelector('.partido-goles').textContent, '1:3')
-    assert.match(tarjeta.textContent, /Victoria \(3-1\)/)
-    assert.equal(document.querySelector('[data-partido-id="pendiente"] .partido-goles').textContent, '—:—')
+    assert.equal(tarjeta.querySelector('.partido-rival strong').textContent, 'Rival uno')
+    assert.equal(tarjeta.querySelector('.partido-goles').textContent, '3-1')
+    assert.match(tarjeta.textContent, /Victoria/)
+    assert.equal(document.querySelector('[data-partido-id="pendiente"] .partido-goles').textContent, '—')
     await click(tarjeta.querySelector('.partido-marcador'))
     assert.equal(eventos.filter(e => e[0] === 'abrir').length, 1)
-    for (const texto of ['PDF citación', 'Imagen citación', 'Estadísticas', 'Editar', 'Eliminar']) await click([...tarjeta.querySelectorAll('button')].find(b => b.textContent === texto))
+    for (const texto of ['PDF citación', 'Imagen citación', 'Estadísticas', 'Editar']) await click([...tarjeta.querySelectorAll('button')].find(b => b.textContent === texto))
     assert.equal(eventos.filter(e => e[0] === 'abrir').length, 1, 'Las acciones no abren la tarjeta por propagación')
     for (const tipo of ['pdf-citacion', 'imagen-citacion', 'estadisticas', 'editar']) assert.ok(eventos.some(e => e[0] === tipo && e[1] === 'victoria'))
-    assert.equal(confirmaciones, 1)
+    // Eliminar ya no usa window.confirm: se abre el menú «···», se elige «Eliminar partido» y se pide confirmación en la misma tarjeta.
+    await click(tarjeta.querySelector('.partido-menu-boton'))
+    await click(tarjeta.querySelector('.partido-eliminar'))
+    assert.ok(tarjeta.querySelector('[role="alertdialog"]'), 'Pide confirmación antes de eliminar')
+    await click([...tarjeta.querySelectorAll('button')].find(b => b.textContent === 'Cancelar'))
+    assert.equal(tarjeta.querySelector('[role="alertdialog"]'), null)
+    assert.equal(eventos.filter(e => e[0] === 'abrir').length, 1, 'El menú no abre la tarjeta')
+    assert.equal(confirmaciones, 0)
     assert.equal(tarjeta.querySelector('a').getAttribute('href'), partidos[0].link)
-    for (const texto of ['📄 PDF', '⬇️ CSV', '📊 Ver comparativa', '+ Nuevo partido', '🛡️ Equipos']) await click([...document.querySelectorAll('button')].find(b => b.textContent.trim() === texto))
+    for (const texto of ['PDF', 'CSV', 'Comparativa', '+ Nuevo partido', 'Equipos']) await click([...document.querySelectorAll('button')].find(b => b.textContent.trim() === texto))
     assert.ok(eventos.some(e => e[0] === 'pdf-estadisticas' && e[1] === 'c'))
     assert.ok(eventos.some(e => e[0] === 'csv-estadisticas' && e[1] === 'c'))
     for (const tipo of ['comparativa', 'nuevo', 'equipos']) assert.ok(eventos.some(e => e[0] === tipo))

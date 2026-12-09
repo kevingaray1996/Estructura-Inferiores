@@ -41,13 +41,13 @@ test('Wellness de Inicio: fecha, actualización única, respuestas tardías, err
     const render = async (p = perfil) => act(async () => { root.render(h(Wellness, { perfil: p, onCambiarSeccion: s => destinos.push(s) })); await Promise.resolve() })
     await render()
     assert.equal(lecturas.length, 1)
-    assert.deepEqual([...document.querySelectorAll('.inicio-wellness-indicadores strong')].map(n => n.textContent), ['1', '1', '1', '2'])
+    assert.match(document.querySelector('.inicio-wellness-respuestas').textContent, /^1 de 2 respondieron/)
     assert.match(document.body.textContent, /Alerta alta/)
     const foto = document.querySelector('.inicio-wellness-foto')
     await act(() => foto.dispatchEvent(new Event('error', { bubbles: true })))
     assert.equal(document.querySelector('.inicio-wellness-foto'), null)
     demorar = true
-    const actualizar = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Actualizar Wellness'))
+    const actualizar = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Actualizar')
     await act(async () => { actualizar.click(); actualizar.click(); await Promise.resolve() })
     assert.equal(lecturas.length, 2)
     assert.equal(actualizar.disabled, true)
@@ -59,7 +59,7 @@ test('Wellness de Inicio: fecha, actualización única, respuestas tardías, err
     assert.equal(lecturas.length, 3)
     assert.ok(lecturas.at(-1).filtros.some(([k, v]) => k === 'fecha' && v === '2026-10-15'))
     await act(async () => { pendientes[1]({ data: [], error: null }); await Promise.resolve() })
-    assert.match(document.body.textContent, /Sin respuestas disponibles/)
+    assert.match(document.body.textContent, /Nadie respondió todavía/)
     await act(async () => { pendientes[0]({ data: datos, error: null }); await Promise.resolve() })
     assert.doesNotMatch(document.body.textContent, /Alerta alta/)
     assert.equal(fecha.value, '2026-10-15')
@@ -69,7 +69,7 @@ test('Wellness de Inicio: fecha, actualización única, respuestas tardías, err
     assert.doesNotMatch(document.body.textContent, /Sin respuestas disponibles|Sin alertas registradas/)
     error = null; datos = [{ jugador_id: 'j', fatiga: 1 }]
     await act(async () => { actualizar.click(); await Promise.resolve() })
-    assert.match(document.body.textContent, /Sin alertas registradas/)
+    assert.match(document.body.textContent, /Sin alertas entre las respuestas/)
     const antes = lecturas.length
     await render({ id: 'u2', rol: 'medico' })
     assert.equal(lecturas.length, antes)

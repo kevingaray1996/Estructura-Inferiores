@@ -45,7 +45,7 @@ test('Evolución: gráfico sin puentes, selección, interacción accesible, per�
     await cambiar(control('Indicador'), 'precision')
     assert.equal(document.querySelectorAll('[data-punto]').length, 2)
     assert.equal(document.querySelectorAll('[data-tramo]').length, 0, 'No conecta los dos extremos a través del partido sin análisis')
-    assert.deepEqual([...document.querySelectorAll('.evolucion-partidos li')].map(n => n.textContent), ['2026-10-01 · Rival 1', '2026-10-02 · Rival 2', '2026-10-03 · Rival 3'])
+    assert.deepEqual([...document.querySelectorAll('.evolucion-partidos li')].map(n => n.textContent), ['1 oct · Rival 1', '2 oct · Rival 2', '3 oct · Rival 3'])
     const punto = document.querySelector('[data-punto]')
     await act(() => { punto.focus(); punto.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
     assert.match(document.querySelector('.evolucion-detalle').textContent, /Rival 1.*100%/)
