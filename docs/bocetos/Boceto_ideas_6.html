@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boceto · 6 ideas para la plataforma</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#0b0b0a;--sup:#141412;--sup2:#1c1c19;--borde:#2a2a25;--texto:#f3f1e8;--sec:#9a978a;--acento:#f4c400;--sobre:#141200;--ok:#3ecf6e;--alerta:#e8b84a;--mal:#ef4a4a;--titulo:'Barlow Condensed','Arial Narrow',Impact,sans-serif;--cuerpo:'Barlow',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:var(--cuerpo)}
+header.top{position:sticky;top:0;z-index:20;background:var(--fondo);border-bottom:1px solid var(--borde);padding:10px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header.top h1{font:italic 900 1.3rem var(--titulo);text-transform:uppercase;margin:0 10px 0 0}header.top h1 b{color:var(--acento)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:var(--sup);color:var(--sec);border:1px solid var(--borde);padding:8px 14px;font:700 .8rem var(--titulo);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;min-height:40px}
+.tabs button[aria-pressed=true]{background:var(--acento);color:var(--sobre);border-color:var(--acento)}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 80px}
+.pantalla{display:none}.pantalla.on{display:block}
+.nota{background:var(--sup);border-left:3px solid var(--acento);padding:12px 16px;margin:0 0 18px;font-size:.92rem;color:var(--sec);line-height:1.5}.nota b{color:var(--texto)}
+.tag{display:inline-block;background:var(--acento);color:var(--sobre);font:800 .7rem var(--titulo);letter-spacing:.1em;padding:1px 7px;margin-right:6px}
+.eyebrow{font:700 .72rem var(--titulo);letter-spacing:.16em;text-transform:uppercase;color:var(--sec);margin:0}.eyebrow b{color:var(--acento)}
+h3{margin:4px 0 8px;font:italic 900 1.45rem var(--titulo);text-transform:uppercase}
+.panel{background:var(--sup);border:1px solid var(--borde);border-top:3px solid var(--acento);padding:16px}
+.pill{font:700 .65rem var(--titulo);letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.p-ok{background:rgba(62,207,110,.16);color:var(--ok)}.p-al{background:rgba(232,184,74,.16);color:var(--alerta)}.p-ma{background:rgba(239,74,74,.16);color:var(--mal)}
+.hero{position:relative;min-height:230px;overflow:hidden;background:linear-gradient(110deg,#0b0b0a 30%,#3a3320 70%,#6b5a1c);display:flex;align-items:flex-end;padding:22px}
+.hero::after{content:"FOTO DEL EQUIPO";position:absolute;right:20px;top:14px;font:700 .65rem var(--titulo);letter-spacing:.2em;color:#ffffff55}
+.hero h2{margin:0;font:italic 900 clamp(2.4rem,6vw,4.4rem)/.9 var(--titulo);text-transform:uppercase}.hero h2 b{color:var(--acento);display:block}
+.hero.chico{min-height:150px}.hero.chico h2{font-size:clamp(2rem,5vw,3.2rem)}
+.foco{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin:12px 0}
+.foco .grande{background:linear-gradient(120deg,var(--sup) 45%,rgba(244,196,0,.16));border:1px solid var(--borde);border-left:5px solid var(--mal);padding:20px;display:flex;flex-direction:column;justify-content:center;min-height:150px}
+.foco .grande b{font:italic 900 4.4rem/.9 var(--titulo);color:var(--mal)}
+.foco .grande p{margin:6px 0 0;font:italic 900 1.5rem var(--titulo);text-transform:uppercase}
+.foco .grande small{color:var(--sec)}
+.cuenta{display:flex;gap:8px}.cuenta div{background:var(--fondo);padding:8px 14px;text-align:center}.cuenta b{display:block;font:900 2rem var(--titulo);color:var(--acento)}.cuenta span{font-size:.62rem;color:var(--sec);letter-spacing:.1em;text-transform:uppercase}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--borde);margin-bottom:12px}
+.mini div{background:var(--sup);padding:10px 12px;cursor:pointer}.mini div:hover{background:var(--sup2)}.mini b{display:block;font:italic 900 1.7rem/1 var(--titulo)}.mini span{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sec)}
+.chequeo{list-style:none;margin:0;padding:0}
+.chequeo li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--borde);cursor:pointer}
+.chequeo .c{width:26px;height:26px;border-radius:50%;border:2px solid var(--borde);display:grid;place-items:center;flex:none;font-weight:800;font-size:.8rem;transition:.25s}
+.chequeo li.hecho .c{background:var(--ok);border-color:var(--ok);color:#06210f}
+.chequeo li.hecho span.t{color:var(--sec);text-decoration:line-through}
+.chequeo li .ir{margin-left:auto;font:700 .7rem var(--titulo);letter-spacing:.1em;color:var(--acento);text-transform:uppercase}
+.progreso{height:6px;background:var(--sup2);border-radius:9px;overflow:hidden;margin:6px 0 10px}.progreso i{display:block;height:100%;background:var(--acento);transition:width .4s}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.carta{position:relative;aspect-ratio:3/4;overflow:hidden;border:0;padding:0;background:var(--sup2);color:#f3f1e8;cursor:pointer;text-align:left;isolation:isolate}
+.carta .foto{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,#e6d89a,#c9a82a 60%,#7a6410);filter:grayscale(1) brightness(.4);transition:filter .45s,transform .6s}
+.carta .foto::after{content:"";position:absolute;left:50%;top:16%;width:42%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.3);transform:translateX(-50%)}
+.carta::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.5) 34%,transparent 60%)}
+.carta .tx{position:absolute;inset:auto 0 0;padding:10px}
+.carta .dor{display:block;font:italic 900 1.9rem/.9 var(--titulo);color:#8c8a7e;transition:color .3s}
+.carta .ap{display:block;font:italic 900 1.3rem/1 var(--titulo);text-transform:uppercase}
+.carta small{display:block;margin-top:3px;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:#cfcdc0}
+.carta .est{position:absolute;top:8px;right:8px;background:var(--acento);color:var(--sobre);font:700 .62rem var(--titulo);letter-spacing:.12em;padding:2px 7px;text-transform:uppercase}.carta .est.les{background:var(--mal);color:#fff}
+.carta:is(:hover,:focus-visible,.activa) .foto{filter:none;transform:scale(1.04)}
+.carta:is(:hover,:focus-visible,.activa) .dor{color:var(--acento)}
+.carta:is(:hover,:focus-visible,.activa){box-shadow:inset 0 -4px 0 var(--acento)}
+.carta .anillo{position:absolute;top:8px;left:8px;width:34px;height:34px;opacity:0;transition:opacity .3s}
+.carta:is(:hover,:focus-visible,.activa) .anillo{opacity:1}
+table.t{width:100%;border-collapse:collapse;font-size:.92rem}
+table.t th{font:700 .68rem var(--titulo);letter-spacing:.14em;text-transform:uppercase;color:var(--sec);text-align:left;padding:8px;border-bottom:1px solid var(--borde)}
+table.t td{padding:11px 8px;border-bottom:1px solid var(--borde)}table.t tr:hover td{background:var(--sup2);cursor:pointer}
+table.t .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+table.t th.n{text-align:right}
+.pt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+svg.sp{width:80px;height:24px;vertical-align:middle}svg.sp polyline{fill:none;stroke:var(--acento);stroke-width:2}
+.anillos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.an{background:var(--sup);border:1px solid var(--borde);padding:14px;text-align:center}
+.an svg{width:84px;height:84px;transform:rotate(-90deg)}.an circle{fill:none;stroke-width:9}
+.an .f{stroke:var(--sup2)}.an .v{stroke:var(--acento);stroke-linecap:round}
+.an b{display:block;font:italic 900 1.05rem var(--titulo);text-transform:uppercase;margin-top:6px}.an small{color:var(--sec);font-size:.72rem}
+.racha{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.racha i{width:38px;height:38px;display:grid;place-items:center;background:var(--sup2);font:800 .75rem var(--titulo);color:var(--sec);font-style:normal}
+.racha i.si{background:var(--acento);color:var(--sobre)}.racha i.gracia{background:transparent;border:2px dashed var(--acento);color:var(--acento)}
+.tel-wrap{display:flex;justify-content:center}
+.tel{width:300px;height:620px;border:8px solid #2a2a25;border-radius:34px;background:var(--fondo);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.tel .cab{padding:14px 14px 8px}.tel .cab h4{margin:2px 0 0;font:italic 900 1.7rem var(--titulo);text-transform:uppercase}
+.tel .cuerpo{flex:1;overflow:auto;padding:0 14px 10px}
+.tel .nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--sup);border-top:1px solid var(--borde);padding:6px 4px 10px}
+.tel .nav button{background:none;border:0;color:var(--sec);font:700 .62rem var(--titulo);letter-spacing:.08em;text-transform:uppercase;display:grid;gap:3px;justify-items:center;cursor:pointer;min-height:44px}
+.tel .nav button.on{color:var(--acento)}.tel .nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.tel .hoja{position:absolute;left:0;right:0;bottom:0;background:var(--sup2);border-top:2px solid var(--acento);border-radius:18px 18px 0 0;padding:10px 14px 16px;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);max-height:72%;overflow:auto;z-index:5}
+.tel .hoja.on{transform:none}.tel .asa{width:44px;height:4px;background:var(--borde);border-radius:9px;margin:0 auto 10px;cursor:pointer}
+.tel .hoja a{display:block;padding:11px 0;border-top:1px solid var(--borde);font:700 .95rem var(--titulo);letter-spacing:.06em;text-transform:uppercase}
+.tel .hoja h5{margin:10px 0 4px;font:700 .72rem var(--titulo);letter-spacing:.16em;color:var(--acento);text-transform:uppercase}
+@media(max-width:820px){.foco,.dos{grid-template-columns:1fr}.mini{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Club <b>Comunicaciones</b> · 6 ideas</h1>
+  <div class="tabs" id="tabs">
+    <button aria-pressed="true" data-p="inicio">Inicio (1·5)</button>
+    <button aria-pressed="false" data-p="plantel">Plantel (3)</button>
+    <button aria-pressed="false" data-p="tabla">Físico (2)</button>
+    <button aria-pressed="false" data-p="anillos">Anillos y racha (4)</button>
+    <button aria-pressed="false" data-p="celu">Celular (6)</button>
+  </div>
+</header>
+<main>
+
+<section class="pantalla on" id="p-inicio">
+  <p class="nota"><span class="tag">1</span><b>Un solo dato importante arriba:</b> bajo la foto del equipo, lo primero que ves es lo que hay que atender hoy (en grande y en rojo) y al lado el próximo partido. <span class="tag">5</span><b>Chequeo de hoy:</b> la lista de cosas por hacer; tocá una para tildarla y mirá cómo sube la barra. Los 4 números chicos se pueden tocar para ir a esa sección.</p>
+  <div class="hero"><h2>Club<b>Comunicaciones</b></h2></div>
+  <div class="foco">
+    <div class="grande"><b>6</b><p>jugadoras requieren atención</p><small>3 lesionadas · 2 molestias · 1 sin dormir bien &nbsp;→ Ver en Físico</small></div>
+    <div class="panel" style="display:flex;flex-direction:column;justify-content:center;gap:10px"><p class="eyebrow">Próximo partido · <b>Sáb 14 dic · 15:00</b></p><h3 style="font-size:2rem;margin:0">vs Club Ejemplo</h3>
+      <div class="cuenta"><div><b>04</b><span>días</span></div><div><b>18</b><span>horas</span></div><div><b>22</b><span>min</span></div></div></div>
+  </div>
+  <div class="mini"><div><b>8°</b><span>Posición → tabla</span></div><div><b>19</b><span>Puntos</span></div><div><b>18</b><span>Partidos → lista</span></div><div><b style="color:var(--mal)">3</b><span>Lesionadas → Médicos</span></div></div>
+  <div class="dos">
+    <div class="panel"><p class="eyebrow">Chequeo · <b>Hoy</b></p><h3>Tu día de un vistazo</h3>
+      <div class="progreso"><i id="barra" style="width:50%"></i></div>
+      <ul class="chequeo" id="chq">
+        <li class="hecho"><span class="c">✓</span><span class="t">Asistencia del entrenamiento</span></li>
+        <li class="hecho"><span class="c">✓</span><span class="t">Wellness respondido (24 de 34)</span></li>
+        <li><span class="c"></span><span class="t">Publicar planificación de mañana</span><span class="ir">Ir →</span></li>
+        <li><span class="c"></span><span class="t">Cargar convocatoria del sábado</span><span class="ir">Ir →</span></li>
+      </ul></div>
+    <div class="panel"><p class="eyebrow">Semáforo · <b>Quiénes</b></p><h3>Requieren atención</h3>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--borde)">Jugadora A <span class="pill p-ma" style="margin-left:auto">Lesionada</span></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--borde)">Jugadora B <span class="pill p-ma" style="margin-left:auto">Lesionada</span></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--borde)">Jugadora C <span class="pill p-al" style="margin-left:auto">Molestia</span></div>
+      <div style="padding-top:8px;color:var(--acento);font:700 .75rem var(--titulo);letter-spacing:.1em;text-transform:uppercase">Ver las 6 →</div></div>
+  </div>
+</section>
+
+<section class="pantalla" id="p-plantel">
+  <p class="nota"><span class="tag">3</span><b>Plantel con foto del grupo arriba</b> (como el Inicio) y todas las jugadoras apagadas. Al pasar el mouse (o apoyar el dedo) se prende en color la que tocás, con la raya amarilla, y aparece un <b>anillo chico de asistencia</b> arriba a la izquierda.</p>
+  <div class="hero chico"><h2>Plantel<b>Primera</b></h2></div>
+  <div class="grilla" id="g">
+    <button class="carta"><span class="foto"></span><span class="est les">Lesionada</span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="66 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">2</span><span class="ap">Pérez</span><small>Lateral derecho</small></span></button>
+    <button class="carta"><span class="foto"></span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="84 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">3</span><span class="ap">Suárez</span><small>Defensor central</small></span></button>
+    <button class="carta"><span class="foto"></span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="80 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">4</span><span class="ap">Díaz</span><small>Defensor central</small></span></button>
+    <button class="carta"><span class="foto"></span><span class="est">No disponible</span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="30 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">6</span><span class="ap">Acosta</span><small>Lateral izquierdo</small></span></button>
+    <button class="carta"><span class="foto"></span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="76 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">8</span><span class="ap">Vega</span><small>Volante</small></span></button>
+    <button class="carta"><span class="foto"></span><svg class="anillo" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="#f4c400" stroke-width="5" stroke-dasharray="86 88" transform="rotate(-90 18 18)"/></svg><span class="tx"><span class="dor">10</span><span class="ap">Ortiz</span><small>Enganche</small></span></button>
+  </div>
+</section>
+
+<section class="pantalla" id="p-tabla">
+  <p class="nota"><span class="tag">2</span><b>Tabla limpia en vez de gráficos:</b> nombre con punto de semáforo, números alineados a la derecha y una mini línea de tendencia de las últimas semanas. Tocá una fila para ver el detalle. Más fácil de leer que muchos gráficos juntos.</p>
+  <div class="panel" style="overflow:auto"><p class="eyebrow">Físico · <b>Carga semanal</b></p>
+    <table class="t"><thead><tr><th>Jugadora</th><th class="n">Carga</th><th class="n">Sueño</th><th class="n">Fatiga</th><th>Últimas 6 semanas</th><th></th></tr></thead><tbody>
+      <tr><td><span class="pt" style="background:var(--mal)"></span>Jugadora 3</td><td class="n">96%</td><td class="n">3.1</td><td class="n">4.5</td><td><svg class="sp" viewBox="0 0 80 24"><polyline points="0,18 16,16 32,12 48,10 64,6 80,3"/></svg></td><td><span class="pill p-ma">Atender</span></td></tr>
+      <tr><td><span class="pt" style="background:var(--alerta)"></span>Jugadora 2</td><td class="n">81%</td><td class="n">3.8</td><td class="n">3.6</td><td><svg class="sp" viewBox="0 0 80 24"><polyline points="0,14 16,12 32,15 48,11 64,10 80,9"/></svg></td><td><span class="pill p-al">Seguir</span></td></tr>
+      <tr><td><span class="pt" style="background:var(--alerta)"></span>Jugadora 5</td><td class="n">78%</td><td class="n">4.0</td><td class="n">3.2</td><td><svg class="sp" viewBox="0 0 80 24"><polyline points="0,10 16,14 32,9 48,13 64,11 80,12"/></svg></td><td><span class="pill p-al">Seguir</span></td></tr>
+      <tr><td><span class="pt" style="background:var(--ok)"></span>Jugadora 1</td><td class="n">62%</td><td class="n">4.4</td><td class="n">2.1</td><td><svg class="sp" viewBox="0 0 80 24"><polyline points="0,12 16,13 32,12 48,14 64,13 80,13"/></svg></td><td><span class="pill p-ok">Bien</span></td></tr>
+      <tr><td><span class="pt" style="background:var(--ok)"></span>Jugadora 4</td><td class="n">55%</td><td class="n">4.6</td><td class="n">1.8</td><td><svg class="sp" viewBox="0 0 80 24"><polyline points="0,8 16,10 32,14 48,15 64,17 80,18"/></svg></td><td><span class="pill p-ok">Bien</span></td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="pantalla" id="p-anillos">
+  <p class="nota"><span class="tag">4</span><b>Anillos de progreso y racha, pensados sin presión:</b> el anillo se llena con la asistencia del mes. La racha es <b>semanal</b> (no diaria) y tiene un <b>día de gracia</b> (cuadrado punteado): si faltó una vez no se corta. Sirve para motivar a responder el Wellness, no para castigar.</p>
+  <div class="panel" style="margin-bottom:12px"><p class="eyebrow">Plantel · <b>Wellness completo</b></p><h3>Racha del grupo: 5 semanas</h3>
+    <div class="racha"><i class="si">S1</i><i class="si">S2</i><i class="si">S3</i><i class="gracia">S4</i><i class="si">S5</i><i class="si">S6</i><i>S7</i></div>
+    <small style="color:var(--sec)">El cuadrado punteado es un día de gracia usado: la racha sigue.</small></div>
+  <div class="anillos">
+    <div class="an"><svg viewBox="0 0 100 100"><circle class="f" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="226 251"/></svg><b>Jugadora 1</b><small>Asistencia 90%</small></div>
+    <div class="an"><svg viewBox="0 0 100 100"><circle class="f" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="200 251"/></svg><b>Jugadora 2</b><small>Asistencia 80%</small></div>
+    <div class="an"><svg viewBox="0 0 100 100"><circle class="f" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="238 251"/></svg><b>Jugadora 3</b><small>Asistencia 95%</small></div>
+    <div class="an"><svg viewBox="0 0 100 100"><circle class="f" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="125 251"/></svg><b>Jugadora 4</b><small>Asistencia 50%</small></div>
+    <div class="an"><svg viewBox="0 0 100 100"><circle class="f" cx="50" cy="50" r="40"/><circle class="v" cx="50" cy="50" r="40" stroke-dasharray="213 251"/></svg><b>Jugadora 5</b><small>Asistencia 85%</small></div>
+  </div>
+</section>
+
+<section class="pantalla" id="p-celu">
+  <p class="nota"><span class="tag">6</span><b>Hoja que sube desde abajo para todo:</b> tocá <b>«Más»</b> para el menú y tocá <b>la tarjeta del partido</b> para ver acciones. La hoja se cierra tocando la rayita de arriba. En el celular el pulgar llega fácil abajo.</p>
+  <div class="tel-wrap"><div class="tel">
+    <div class="cab"><p class="eyebrow">Mié 9 dic · <b>Hoy</b></p><h4>Inicio</h4></div>
+    <div class="cuerpo">
+      <div style="background:var(--sup);border-left:5px solid var(--mal);padding:12px;margin-bottom:10px"><b style="font:italic 900 2.6rem/1 var(--titulo);color:var(--mal)">6</b><div style="font:italic 900 1.05rem var(--titulo);text-transform:uppercase">jugadoras requieren atención</div></div>
+      <div id="part" style="background:var(--sup);border-top:3px solid var(--acento);padding:12px;margin-bottom:10px;cursor:pointer"><p class="eyebrow">Sáb 14 · <b>15:00</b></p><div style="font:italic 900 1.4rem var(--titulo);text-transform:uppercase">vs Club Ejemplo</div><small style="color:var(--sec)">Tocá para ver acciones</small></div>
+      <ul class="chequeo" style="font-size:.85rem"><li class="hecho"><span class="c">✓</span><span class="t">Asistencia</span></li><li><span class="c"></span><span class="t">Publicar planificación</span></li></ul>
+    </div>
+    <nav class="nav">
+      <button class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
+      <button><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 20c0-3-2-5-4-5.5"/></svg>Plantel</button>
+      <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/></svg>Partidos</button>
+      <button><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Asistencia</button>
+      <button id="mas"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más</button>
+    </nav>
+    <div class="hoja" id="hMas"><div class="asa"></div><h5>Rendimiento</h5><a>Físico</a><a>Médicos</a><a>Wellness</a><a>Nutrición</a><h5>Planificación</h5><a>Calendario</a><a>Entrenamientos</a><h5>Gestión</h5><a>Informes</a><a>Usuarios</a></div>
+    <div class="hoja" id="hPart"><div class="asa"></div><h5>Partido vs Club Ejemplo</h5><a>Cargar convocatoria</a><a>Armar formación</a><a>Descargar citación (PDF)</a><a>Ver rival</a></div>
+  </div></div>
+</section>
+</main>
+<script>
+const $=(s,c=document)=>c.querySelector(s),$$=(s,c=document)=>[...c.querySelectorAll(s)];
+$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('.pantalla').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p))});
+function barra(){const l=$$('#chq li');$('#barra').style.width=(l.filter(x=>x.classList.contains('hecho')).length/l.length*100)+'%'}
+$$('#chq li').forEach(li=>li.onclick=()=>{li.classList.toggle('hecho');$('.c',li).textContent=li.classList.contains('hecho')?'✓':'';barra()});
+$$('#g .carta').forEach(c=>{c.addEventListener('pointerdown',()=>c.classList.add('activa'));['pointerup','pointerleave','pointercancel'].forEach(e=>c.addEventListener(e,()=>c.classList.remove('activa')))});
+const cerrar=()=>$$('.hoja').forEach(h=>h.classList.remove('on'));
+$('#mas').onclick=()=>{const o=$('#hMas').classList.contains('on');cerrar();if(!o)$('#hMas').classList.add('on')};
+$('#part').onclick=()=>{cerrar();$('#hPart').classList.add('on')};
+$$('.hoja .asa').forEach(a=>a.onclick=cerrar);
+</script>
+</body>
+</html>
