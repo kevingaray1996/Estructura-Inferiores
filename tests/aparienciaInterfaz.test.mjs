@@ -56,7 +56,8 @@ test('El escudo decorativo vive en Layout para todas las secciones y no remonta 
   assert.match(estilosLayout, /\.club-escudo-fondo \{[^}]*pointer-events: none/)
   assert.match(estilosLayout, /--escudo-fondo-opacidad/)
   const inicio = readFileSync(new URL('../src/components/InicioSection.jsx', import.meta.url), 'utf8')
-  assert.doesNotMatch(inicio, /className="inicio-marca"/)
+  // Inicio tiene su propia cabecera con el escudo (inicio-marca), pero no repite el escudo decorativo de fondo del Layout.
+  assert.doesNotMatch(inicio, /club-escudo-fondo/)
   assert.doesNotMatch(inicio, /key=\{(?:tema|preferencia|apariencia)/)
   assert.ok(!css.includes('@media print'))
 })

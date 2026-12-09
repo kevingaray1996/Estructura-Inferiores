@@ -97,7 +97,7 @@ test('valor almacenado invalido cae en oscuro; cambios invalidos son rechazados'
 })
 
 test('paleta oscura de la guía y theme.js solo lee los tokens de apariencia.css', () => {
-  const css = readFileSync(new URL('../src/appearance/apariencia.css', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../src/appearance/apariencia.css', import.meta.url), 'utf8').replaceAll('\r', '')
   const base = css.slice(0, css.indexOf('@media screen'))
   const variables = Object.fromEntries([...base.matchAll(/(--[\w-]+):\s*(#[\da-fA-F]+);/g)].map((m) => [m[1], m[2]]))
   const esperados = {
