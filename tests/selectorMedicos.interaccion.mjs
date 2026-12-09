@@ -78,7 +78,7 @@ test('Selector Médicos: teclado, confirmación, tacto, límites de pantalla y t
     assert.match(css,/color: var\(--ui-control-texto\)/)
     assert.match(css,/overflow-y: auto/)
     assert.match(css,/overscroll-behavior: contain/)
-    assert.match(css,/background: #F2C230; color: #111111/)
+    assert.match(css,/background: var\(--ui-acento\); color: var\(--ui-texto-sobre-acento\)/)
     assert.doesNotMatch(css,/!important/)
   } finally {
     await act(()=>root.unmount());await server.close();dom.window.close()

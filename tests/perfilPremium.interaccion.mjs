@@ -16,7 +16,7 @@ test('Perfil Premium: pestañas conservan estado sin lecturas adicionales; error
   let fallo = null, consultas = 0
   poner('__perfilPrueba', { from(tabla) {
     consultas++
-    const q = { select() { return q }, eq() { return q }, order() { return q }, gte() { return q }, lte() { return q }, not() { return q }, single() { return q },
+    const q = { select() { return q }, eq() { return q }, in() { return q }, order() { return q }, gte() { return q }, lte() { return q }, not() { return q }, single() { return q },
       then(ok, mal) { return Promise.resolve({ data: tabla === 'jugadores' ? { id: 'a', nombre: 'Jugadora', apellido: 'Prueba', categoria_id: 'c', categorias: { nombre: 'Primera' }, foto_url: '/foto.jpg', estado_detalle: 'Detalle privado' } : tabla === 'evaluaciones' ? [{ id: 'ev', periodo: '2026-01', tipo: 'mensual', puntajes: { tecnica: 4 } }] : tabla === 'evaluacion_criterios' ? [{ id: 'tecnica', nombre: 'Técnica' }] : [], error: tabla === 'estadisticas_jugador' ? fallo : null }).then(ok, mal) } }
     return q
   } })

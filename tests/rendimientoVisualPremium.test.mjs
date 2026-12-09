@@ -18,9 +18,9 @@ test('Visual Premium: cabecera con foto/categoría, oficiales separados y compar
  const oficiales={partidos:12,titularidades:9,minutos:810,goles:2,asistencias:3,amarillas:1,rojas:0}
  const html=renderToStaticMarkup(h(C,{jugador:{...f.principal,foto_url:'/foto-fixture.jpg',categorias:{nombre:'Categoría sintética'}},temporadas:[{anio:'2026',partidos:12,minutos:810,goles:2,asistencias:3}],indicadoresOficiales:oficiales,lecturaAcciones:lectura,jugadorasAutorizadas:datos.jugadoras,segundaSeleccionada:'k',onDetalle(){},historico:h('p',null,'Histórico conservado')}))
  const dom=new JSDOM(html),d=dom.window.document
- assert.equal(d.querySelector('.ri-foto-portada img').getAttribute('src'),'/foto-fixture.jpg');assert.match(d.querySelector('.ri-cabecera').textContent,/Categoría sintética/)
+ assert.equal(d.querySelector('.ri-foto-portada'),null,'la foto y la categoría viven en la portada del perfil, no se repiten acá');assert.ok(d.querySelector('.ri-cabecera.ri-sin-foto'));assert.match(d.querySelector('.ri-cabecera').textContent,/RENDIMIENTO\s*INDIVIDUAL/)
  assert.deepEqual([...d.querySelectorAll('.ri-accesos-oficiales strong')].map(n=>n.textContent),['12','9','810','2','3','1','0'])
- assert.match(d.querySelector('.ri-oficiales').textContent,/Histórico · todos los períodos/)
+ assert.match(d.querySelector('.ri-oficiales').textContent,/Todos los períodos/)
  assert.equal(d.querySelector('.ri-oficiales details').open,false);assert.match(d.querySelector('.ri-oficiales details').textContent,/Histórico conservado/)
  assert.equal(d.querySelectorAll('.ri-jugadora-resumen').length,2);assert.equal(d.querySelectorAll('.ri-mapa').length,2)
  assert.ok(d.querySelector('.ri-analitica.ri-comparando'));assert.equal(d.querySelectorAll('.ri-explorador tbody tr').length,4)

@@ -59,28 +59,27 @@ test('Inicio: datos deportivos intactos, avisos, agenda por rol, DataFem sin rec
     const { default: Calendario } = await server.ssrLoadModule('/src/components/CalendarioSection.jsx')
     const destinos = [], planes = [], bienestarAbierto = [], perfil = { id: 'coord', rol: 'coordinacion' }
     await render(Inicio, { perfil, onCambiarSeccion: s => destinos.push(s), onVerPlanificacion: (...args) => planes.push(args), onVerBienestar: id => bienestarAbierto.push(id), onAbrirCalendario: (...args) => destinos.push(args) })
-    const indicadores = [...document.querySelectorAll('.inicio-indicador strong')].map(n => n.textContent)
-    assert.deepEqual(indicadores, ['3', '1', '1', '1', '3', '4', '-1'])
-    assert.equal(document.querySelectorAll('.inicio-plantel-lista .inicio-fila').length, 3)
-    assert.match(document.body.textContent, /5 lesionados activos/)
+    const indicadores = [...document.querySelectorAll('.dp-franja-valor')].map(n => n.textContent)
+    assert.deepEqual(indicadores, ['3°', '0', '3', '5'])
+    assert.equal(document.querySelectorAll('.inicio-atencion-lista button').length, 5)
+    assert.match(document.body.textContent, /Semáforo · 5/)
     assert.match(document.body.textContent, /Borrador/)
     assert.equal(document.querySelectorAll('.inicio-actividad').length, 6) // cuatro hoy, una mañana y el partido, sin duplicar hoy
     assert.equal(document.querySelectorAll('.inicio-hoy .inicio-actividad').length, 4)
     assert.equal(document.querySelectorAll('.inicio-proximas .inicio-actividad').length, 2)
     await click(botones('Actividad 4')[0]); assert.deepEqual(planes.at(-1), [manana, 'cat', 's4'])
-    await click(botones('vs Próximo rival')[0]); assert.deepEqual(destinos.at(-1), [manana, 'cat'])
-    await click(botones('Consultar partidos')[0]); assert.equal(destinos.at(-1), 'partidos')
-    await click(botones('Consultar plantel')[0]); assert.equal(destinos.at(-1), 'plantel')
-    await click(botones('Cumpleaños de la semana')[0]); assert.match(document.body.textContent, /¡Hoy!/)
-    assert.equal(botones('Cumpleaños de la semana')[0].getAttribute('aria-expanded'), 'true')
+    await click(botones('vs Próximo rival')[1]); assert.deepEqual(destinos.at(-1), [manana, 'cat'])
+    await click(botones('Partidos').find(b => b.textContent.trim() === 'Partidos')); assert.equal(destinos.at(-1), 'partidos')
+    await click(botones('Plantel y Rendimiento')[0]); assert.equal(destinos.at(-1), 'plantel')
+    assert.match(document.body.textContent, /Cumpleaños · Esta semana/); assert.match(document.body.textContent, /¡Hoy!/)
     const wellness = document.querySelector('.inicio-wellness')
-    assert.deepEqual([...wellness.querySelectorAll('.inicio-wellness-indicadores strong')].map(n => n.textContent), ['12','10','0','12'])
+    assert.match(wellness.querySelector('.inicio-wellness-respuestas').textContent, /^12 de 12 respondieron · 10 alertas/)
     assert.match(wellness.textContent, /Fatiga 5/)
     assert.equal(wellness.querySelectorAll('.inicio-seguimiento-fila').length, 10)
     await click(wellness.querySelector('.inicio-seguimiento-fila button')); assert.equal(bienestarAbierto.at(-1), 'j0')
     assert.match(wellness.textContent, /10 jugadoras con estrés alto hoy/)
     const lecturasPrevias = consultas.filter(q => q.tabla === 'bienestar').length
-    await click(botones('Actualizar Wellness')[0])
+    await click(botones('Actualizar').find(b => b.textContent.trim() === 'Actualizar'))
     assert.equal(consultas.filter(q => q.tabla === 'bienestar').length, lecturasPrevias + 1)
     assert.equal(document.querySelectorAll('table').length, 0)
     const lecturasDataFem = consultas.filter(q => q.tabla === 'datafem_tablas').length
@@ -93,29 +92,27 @@ test('Inicio: datos deportivos intactos, avisos, agenda por rol, DataFem sin rec
       await render(Inicio, { perfil: { id: rol, rol, categoria_id: rol === 'preparador_fisico' ? null : 'cat' }, onCambiarSeccion: s => destinos.push(s) })
       const agenda = consultas.slice(inicioConsultas).filter(q => q.tabla === 'planificacion_sesiones')
       assert.equal(agenda.length, rol === 'tecnico' ? 1 : 0)
-      assert.equal(document.querySelectorAll('.inicio-indicador').length, rol === 'medico' ? 0 : 7)
+      assert.equal(document.querySelectorAll('.dp-franja-item').length, 4)
       if (rol === 'medico') {
         assert.equal(document.querySelectorAll('.inicio-seguimiento-fila').length, 0)
         assert.equal(consultas.slice(inicioConsultas).filter(q => q.tabla === 'bienestar').length, 0)
-        await click(botones('Consultar Médicos')[0]); assert.equal(destinos.at(-1), 'medicos')
+        await click(botones('Médicos')[0]); assert.equal(destinos.at(-1), 'medicos')
       }
     }
     errorWellness = { code: '42501' }
     await render(Inicio, { perfil, onCambiarSeccion() {} })
     assert.match(document.querySelector('.inicio-wellness').textContent, /no tiene acceso/)
-    assert.equal(document.querySelectorAll('.inicio-wellness-indicadores strong').length, 0)
-    assert.doesNotMatch(document.querySelector('.inicio-wellness').textContent, /Sin alertas registradas|Sin respuestas disponibles/)
+        assert.doesNotMatch(document.querySelector('.inicio-wellness').textContent, /Sin alertas registradas|Nadie respondió todavía/)
     errorWellness = null; bienestar = []
     await render(Inicio, { perfil, onCambiarSeccion() {} })
-    assert.match(document.querySelector('.inicio-wellness').textContent, /Sin respuestas disponibles/)
-    assert.deepEqual([...document.querySelectorAll('.inicio-wellness-indicadores strong')].map(n => n.textContent), ['0','0','12','12'])
+    assert.match(document.querySelector('.inicio-wellness').textContent, /Nadie respondió todavía/)
     const inicioOtra = consultas.length
     await render(Inicio, { perfil: { rol: 'tecnico', categoria_id: 'otra' }, onCambiarSeccion() {} })
     assert.equal(consultas.slice(inicioOtra).filter(q => q.tabla === 'bienestar').length, 0)
     assert.equal(document.querySelectorAll('.inicio-seguimiento-fila').length, 0)
     errorAgenda = { code: '42501' }
     await render(Inicio, { perfil, onCambiarSeccion() {} })
-    assert.match(document.querySelector('[role="alert"]').textContent, /no tiene acceso/)
+    assert.match(document.querySelector('[role="alert"]').textContent, /no tiene permiso/)
     assert.doesNotMatch(document.body.textContent, /Sin próximas actividades/)
     errorAgenda = null; demorar = true
     await render(Inicio, { perfil: { rol: 'tecnico', categoria_id: 'cat' }, onCambiarSeccion() {} })

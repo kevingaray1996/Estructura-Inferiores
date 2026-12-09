@@ -24,7 +24,7 @@ test('Detalle oficial: abrir minutos desde Rendimiento, históricos, otros indic
     { id: 'cero', minutos_jugados: 0, partidos: { fecha: null, rival: 'Sin minutos' } },
   ], error = null
   globalThis.__detallePerfilDB = { from(tabla) {
-    const q = { select() { return q }, eq() { return q }, order() { return q }, gte() { return q }, lte() { return q }, not() { return q }, single() { return q },
+    const q = { select() { return q }, eq() { return q }, in() { return q }, order() { return q }, gte() { return q }, lte() { return q }, not() { return q }, single() { return q },
       then(ok, mal) { return Promise.resolve({ data: tabla === 'jugadores' ? { id: 'j', nombre: 'Sintética', apellido: 'Prueba', categorias: { nombre: 'Primera' } } : tabla === 'estadisticas_jugador' ? filas : [], error: tabla === 'estadisticas_jugador' ? error : null }).then(ok, mal) } }
     return q
   } }
