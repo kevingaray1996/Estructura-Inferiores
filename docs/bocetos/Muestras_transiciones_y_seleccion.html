@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muestras: transiciones y selección de jugadoras</title>
+<style>
+:root{--n:#111;--n2:#1d1d1d;--n3:#2a2a2a;--a:#FFD400;--b:#fff;--g:#9a9a9a;--v:#2fbf71;--r:#e5484d}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,Segoe UI,sans-serif;background:#0a0a0a;color:var(--b);padding:16px;max-width:980px;margin:auto}
+h1{font-size:22px;margin:8px 0}h2{font-size:18px;color:var(--a);margin:34px 0 4px}
+p.d{color:var(--g);font-size:14px;margin-bottom:12px;line-height:1.4}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{background:var(--n3);color:var(--b);border:0;border-radius:20px;padding:9px 14px;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--a);color:#000;font-weight:700}
+.fila{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.tel{width:300px;height:560px;background:var(--n);border:6px solid #333;border-radius:34px;position:relative;overflow:hidden;flex:none}
+.pant{position:absolute;inset:0;background:var(--n);overflow:auto;padding:14px}
+.barra{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-weight:700}
+.barra .vol{background:var(--n3);border:0;color:var(--b);width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer}
+.tarj{background:var(--n2);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center;cursor:pointer;border:1px solid var(--n3)}
+.av{width:44px;height:44px;border-radius:50%;background:var(--n3);display:grid;place-items:center;font-weight:700;color:var(--a);flex:none;position:relative}
+.sub{color:var(--g);font-size:12px}
+.hoja{position:absolute;left:0;right:0;bottom:0;background:#232323;border-radius:20px 20px 0 0;padding:16px;box-shadow:0 -10px 30px #000a;max-height:75%;overflow:auto}
+.vel{position:absolute;inset:0;background:#0009}
+.grande{height:130px;border-radius:14px;background:linear-gradient(135deg,var(--a),#a88c00);margin-bottom:12px;display:grid;place-items:center;font-size:42px;color:#000;font-weight:800}
+.dato{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--n3);font-size:14px}
+.cuad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jug{background:var(--n2);border:2px solid var(--n3);border-radius:14px;padding:10px 4px;text-align:center;cursor:pointer;position:relative;transition:transform .12s,border-color .12s,background .12s;font-size:12px}
+.jug:active{transform:scale(.94)}
+.jug .av{margin:0 auto 6px}
+.jug.sel{border-color:var(--a);background:#2b2600}
+.jug .tilde{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--a);color:#000;font-size:12px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+.jug.sel .tilde{transform:scale(1)}
+.bar-inf{position:absolute;left:10px;right:10px;bottom:10px;background:var(--a);color:#000;border-radius:14px;padding:12px 14px;font-weight:800;display:flex;justify-content:space-between;transform:translateY(90px);transition:transform .25s}
+.bar-inf.ver{transform:none}
+.desl{position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;touch-action:pan-y}
+.desl .fondo{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-weight:700;font-size:13px}
+.desl .fr{background:var(--n2);position:relative;padding:12px;display:flex;gap:10px;align-items:center;border:1px solid var(--n3);border-radius:12px;transition:transform .2s;user-select:none}
+.est{margin-left:auto;display:flex;gap:6px}
+.bt{border:2px solid var(--n3);background:var(--n3);color:var(--b);border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.bt.si.on{background:var(--v);border-color:var(--v);color:#000}
+.bt.no.on{background:var(--r);border-color:var(--r);color:#fff}
+.asa{width:44px;height:5px;border-radius:3px;background:#555;margin:0 auto 12px;touch-action:none}
+.cancha{background:#1f6b3a;border-radius:12px;height:300px;position:relative;border:2px solid #fff6;margin-bottom:10px;background-image:linear-gradient(#fff3,#fff3);background-size:100% 2px;background-repeat:no-repeat;background-position:0 50%}
+.puesto{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px dashed #fff;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700;cursor:pointer;background:#0004;transition:transform .15s}
+.puesto.lleno{background:var(--a);color:#000;border:2px solid #000;animation:pop .25s}
+@keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.nota{font-size:13px;color:var(--g);max-width:420px;line-height:1.5}
+.nota b{color:var(--b)}
+a{color:var(--a)}
+</style>
+</head>
+<body>
+<h1>Muestras para mirar y probar</h1>
+<p class="d">Tocá, deslizá y probá cada una desde el celular o la compu. Anotá cuáles te gustan. Todo es de mentira: no toca la app ni la base. Los nombres son inventados.</p>
+
+<h2>1 · Pasar de pantalla en pantalla</h2>
+<p class="d">Elegí un estilo y tocá una jugadora de la lista para abrir su ficha. En «Hoja que sube», para cerrarla agarrá la rayita de arriba y bajala.</p>
+<div class="seg" id="segT"></div>
+<div class="fila">
+  <div class="tel" id="telT"></div>
+  <div class="nota" id="notaT"></div>
+</div>
+
+<h2>2 · Elegir jugadoras para la convocatoria</h2>
+<p class="d">Tocá las tarjetas. Aparece una barra abajo con el contador.</p>
+<div class="fila">
+  <div class="tel"><div class="pant" id="selA"></div><div class="bar-inf" id="barA"></div></div>
+  <div class="nota"><b>Qué mirar:</b> si el tilde se ve claro, si se entiende cuántas elegiste sin contar y si la barra de abajo estorba o ayuda.<br><br><b>Parecido a:</b> apps de armado de equipos y convocatorias (Ultrain, My Lineup).</div>
+</div>
+
+<h2>3 · Asistencia deslizando</h2>
+<p class="d">Tocá «Sí» o «No» en cada jugadora. Si querés ir más rápido, también podés deslizar la fila: a la derecha es presente y a la izquierda ausente.</p>
+<div class="fila">
+  <div class="tel"><div class="pant" id="selB"></div></div>
+  <div class="nota"><b>Qué mirar:</b> si es más rápido que tocar botones para pasar lista de 20 jugadoras en la cancha, y si te equivocarías sin querer.<br><br><b>Parecido a:</b> el gesto de deslizar de Mail y de apps de tareas.</div>
+</div>
+
+<h2>4 · Armar el equipo sobre la cancha</h2>
+<p class="d">Tocá un círculo vacío de la cancha y elegí quién juega ahí. Tocá uno lleno para sacarla.</p>
+<div class="fila">
+  <div class="tel"><div class="pant" id="selC"></div></div>
+  <div class="nota"><b>Qué mirar:</b> si elegir desde una lista que sube de abajo es cómodo en el celular, o si preferirías arrastrar la jugadora hasta su puesto.<br><br><b>Parecido a:</b> constructores de formaciones (Matchday Squad, Lineupper).</div>
+</div>
+
+<h2>Referencias para investigar</h2>
+<p class="d">
+<a href="https://material.io/design/motion/the-motion-system.html">Material Design: sistema de movimiento</a> (de donde salen «subir hoja», «deslizar de costado» y «fundido»).
+<a href="https://playbook.ebay.com/foundations/motion/product-transitions">eBay: transiciones</a>.
+</p>
+
+<script>
+const NOM=["Abril","Bianca","Camila","Delfina","Emma","Florencia","Guadalupe","Helena","Irina","Julieta","Keila","Lola"];
+const POS=["Arquera","Defensora","Defensora","Mediocampista","Mediocampista","Delantera"];
+const J=NOM.map((n,i)=>({n,i,num:i+1,pos:POS[i%6]}));
+const ini=n=>n[0];
+
+/* ---------- 1. Transiciones ---------- */
+const EST={
+ desl:{t:"Deslizar de costado",d:"La pantalla nueva entra desde la derecha y la vieja se corre un poco. Se siente «avanzar un paso». Es lo más común en apps de celular."},
+ fund:{t:"Fundido",d:"Una pantalla se apaga y la otra aparece, casi sin movimiento. Muy tranquilo. Ideal para cambiar entre secciones del menú."},
+ hoja:{t:"Hoja que sube",d:"La ficha sube desde abajo como una hoja y se cierra bajándola. Se entiende como «algo pasajero encima», sin perder dónde estabas."},
+ expa:{t:"Tarjeta que se agranda",d:"La tarjeta tocada crece hasta ocupar toda la pantalla. Muestra que la ficha «sale» de esa jugadora."}
+};
+let estSel="desl";
+const telT=document.getElementById("telT");
+function segT(){
+ const s=document.getElementById("segT");s.innerHTML="";
+ for(const k in EST){const b=document.createElement("button");b.textContent=EST[k].t;b.className=k===estSel?"on":"";b.onclick=()=>{estSel=k;segT();lista()};s.appendChild(b)}
+ document.getElementById("notaT").innerHTML="<b>"+EST[estSel].t+"</b><br>"+EST[estSel].d;
+}
+function lista(){
+ telT.innerHTML="";
+ const p=document.createElement("div");p.className="pant";
+ p.innerHTML='<div class="barra">Plantel</div>';
+ J.slice(0,7).forEach(j=>{
+  const c=document.createElement("div");c.className="tarj";
+  c.innerHTML=`<div class="av">${ini(j.n)}</div><div><div>${j.n}</div><div class="sub">${j.pos} · #${j.num}</div></div>`;
+  c.onclick=()=>abrir(j,c,p);p.appendChild(c);
+ });
+ telT.appendChild(p);
+}
+function ficha(j){
+ const f=document.createElement("div");f.className="pant";
+ f.innerHTML=`<div class="barra"><button class="vol">←</button>${j.n}</div><div class="grande">${ini(j.n)}</div>
+ <div class="dato"><span>Puesto</span><b>${j.pos}</b></div><div class="dato"><span>Dorsal</span><b>#${j.num}</b></div>
+ <div class="dato"><span>Asistencia</span><b>92%</b></div><div class="dato"><span>Disponibilidad</span><b style="color:var(--v)">Entrena normal</b></div>`;
+ return f;
+}
+const OPC={duration:320,easing:"cubic-bezier(.2,.8,.2,1)",fill:"forwards"};
+function abrir(j,card,lis){
+ const f=ficha(j);
+ const cerrar=()=>{
+  if(estSel==="desl"){f.animate([{transform:"none"},{transform:"translateX(100%)"}],OPC);lis.animate([{transform:"translateX(-25%)"},{transform:"none"}],OPC)}
+  else if(estSel==="fund"){f.animate([{opacity:1},{opacity:0}],{...OPC,duration:200})}
+  else if(estSel==="hoja"){f.animate([{transform:"none"},{transform:"translateY(100%)"}],OPC)}
+  else{f.animate([{opacity:1,clipPath:"inset(0 0 0 0 round 0)"},{opacity:0}],{...OPC,duration:220})}
+  setTimeout(()=>f.remove(),OPC.duration-20);
+ };
+ f.querySelector(".vol").onclick=cerrar;
+ telT.appendChild(f);
+ if(estSel==="desl"){f.animate([{transform:"translateX(100%)"},{transform:"none"}],OPC);lis.animate([{transform:"none"},{transform:"translateX(-25%)"}],OPC)}
+ else if(estSel==="fund"){f.animate([{opacity:0},{opacity:1}],{...OPC,duration:240})}
+ else if(estSel==="hoja"){f.animate([{transform:"translateY(100%)"},{transform:"none"}],OPC);f.style.borderRadius="20px 20px 0 0";f.style.top="40px";f.style.background="#232323";
+  f.insertAdjacentHTML("afterbegin",'<div class="asa"></div>');
+  const asa=f.querySelector(".asa");let y0=null,dy=0;
+  asa.onpointerdown=e=>{y0=e.clientY;dy=0;asa.setPointerCapture(e.pointerId)};
+  asa.onpointermove=e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);f.style.transform=`translateY(${dy}px)`};
+  asa.onpointerup=()=>{if(y0===null)return;y0=null;
+   if(dy>90){f.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(100%)"}],{duration:200,fill:"forwards"});setTimeout(()=>f.remove(),190)}
+   else{f.style.transform="none"}};}
+ else{
+  const r=card.getBoundingClientRect(),t=telT.getBoundingClientRect();
+  const top=r.top-t.top,bot=t.bottom-r.bottom,l=r.left-t.left,rt=t.right-r.right;
+  f.animate([{clipPath:`inset(${top}px ${rt}px ${bot}px ${l}px round 14px)`},{clipPath:"inset(0 0 0 0 round 0)"}],OPC);
+ }
+}
+segT();lista();
+
+/* ---------- 2. Elegir con tarjetas ---------- */
+(function(){
+ const r=document.getElementById("selA"),bar=document.getElementById("barA");
+ r.innerHTML='<div class="barra">Convocatoria</div><div class="cuad"></div><div style="height:70px"></div>';
+ const g=r.querySelector(".cuad");const sel=new Set();
+ J.forEach(j=>{
+  const c=document.createElement("div");c.className="jug";
+  c.innerHTML=`<div class="tilde">✓</div><div class="av">${ini(j.n)}</div>${j.n}<div class="sub">${j.pos}</div>`;
+  c.onclick=()=>{sel.has(j.i)?sel.delete(j.i):sel.add(j.i);c.classList.toggle("sel");
+   bar.classList.toggle("ver",sel.size>0);
+   bar.innerHTML=`<span>${sel.size} elegidas</span><span>Confirmar →</span>`;
+   if(navigator.vibrate)navigator.vibrate(8)};
+  g.appendChild(c);
+ });
+})();
+
+/* ---------- 3. Asistencia deslizando ---------- */
+(function(){
+ const r=document.getElementById("selB");
+ r.innerHTML='<div class="barra">Asistencia de hoy</div>';
+ J.slice(0,8).forEach(j=>{
+  const w=document.createElement("div");w.className="desl";
+  w.innerHTML=`<div class="fondo"><span style="color:var(--v)">✓ Presente</span><span style="color:var(--r)">Ausente ✕</span></div>
+  <div class="fr"><div class="av">${ini(j.n)}</div><div>${j.n}</div><span class="est"><button class="bt si">Sí</button><button class="bt no">No</button></span></div>`;
+  const fr=w.querySelector(".fr"),si=w.querySelector(".si"),no=w.querySelector(".no");
+  const poner=(t,c)=>{si.classList.toggle("on",t.includes("Presente"));no.classList.toggle("on",t.includes("Ausente"));
+   fr.style.borderColor=c==="var(--g)"?"":c};
+  si.onclick=()=>poner("✓ Presente","var(--v)");no.onclick=()=>poner("✕ Ausente","var(--r)");
+  let x0=null,dx=0,moved=false;
+  fr.onpointerdown=e=>{if(e.target.closest(".bt"))return;x0=e.clientX;dx=0;moved=false;fr.style.transition="none";fr.setPointerCapture(e.pointerId)};
+  fr.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;if(Math.abs(dx)>6)moved=true;fr.style.transform=`translateX(${dx}px)`;
+   w.style.background=dx>0?"#143d27":"#4a1a1c"};
+  fr.onpointerup=()=>{if(x0===null)return;x0=null;fr.style.transition="";fr.style.transform="none";w.style.background="";
+   if(dx>70)poner("✓ Presente","var(--v)");else if(dx<-70)poner("✕ Ausente","var(--r)");else if(!moved)poner("Sin marcar","var(--g)")};
+  r.appendChild(w);
+ });
+})();
+
+/* ---------- 4. Cancha ---------- */
+(function(){
+ const r=document.getElementById("selC");
+ const P=[["Arq",50,92],["Def",20,72],["Def",40,74],["Def",60,74],["Def",80,72],["Med",30,50],["Med",50,46],["Med",70,50],["Del",25,22],["Del",50,16],["Del",75,22]];
+ const ocup={};let abierto=null;
+ r.innerHTML='<div class="barra">Equipo inicial</div><div class="cancha" id="cn"></div><div class="sub" id="cnt"></div>';
+ const cn=r.querySelector("#cn"),cnt=r.querySelector("#cnt");
+ function pintar(){
+  cn.innerHTML="";
+  P.forEach((p,k)=>{
+   const d=document.createElement("div");d.className="puesto"+(ocup[k]!==undefined?" lleno":"");
+   d.style.left=p[1]+"%";d.style.top=p[2]+"%";d.textContent=ocup[k]!==undefined?J[ocup[k]].n.slice(0,4):p[0];
+   d.onclick=()=>{if(ocup[k]!==undefined){delete ocup[k];pintar()}else hoja(k)};
+   cn.appendChild(d);
+  });
+  cnt.textContent=Object.keys(ocup).length+" de 11 puestos cubiertos";
+ }
+ function hoja(k){
+  if(abierto)return;
+  const usadas=new Set(Object.values(ocup));
+  const v=document.createElement("div");v.className="vel";
+  const h=document.createElement("div");h.className="hoja";
+  h.innerHTML='<div style="font-weight:700;margin-bottom:10px">Elegí quién juega de '+P[k][0]+'</div>';
+  J.filter(j=>!usadas.has(j.i)).forEach(j=>{
+   const c=document.createElement("div");c.className="tarj";c.innerHTML=`<div class="av">${ini(j.n)}</div><div>${j.n}<div class="sub">${j.pos}</div></div>`;
+   c.onclick=()=>{ocup[k]=j.i;cerrar();pintar()};h.appendChild(c);
+  });
+  const cerrar=()=>{h.animate([{transform:"none"},{transform:"translateY(100%)"}],{duration:220,fill:"forwards"});v.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"});setTimeout(()=>{v.remove();h.remove();abierto=null},210)};
+  v.onclick=cerrar;
+  r.parentElement.appendChild(v);r.parentElement.appendChild(h);abierto=h;
+  h.animate([{transform:"translateY(100%)"},{transform:"none"}],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+ }
+ pintar();
+})();
+</script>
+</body>
+</html>

@@ -39,7 +39,7 @@ function nombreDiaCorto(fechaStr) {
 const estadoConfig = {
   lesionado: { color: 'var(--ui-alerta)', label: 'Lesionado' },
   suspendido: { color: 'var(--ui-peligro)', label: 'Suspendido' },
-  no_disponible: { color: 'var(--ui-neutro)', label: 'No disponible' },
+  no_disponible: { color: 'var(--ui-peligro)', label: 'No disponible' },
 }
 
 const statsVacias = {
@@ -526,6 +526,73 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
               </span>
             </div>
 
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 mb-4">
+              {jugadores.map((j) => {
+                const marcado = j.id in convocados
+                const estadoInfo = estadoConfig[j.estado]
+                const ausenciasDelJugador = inasistenciasSemana[j.id] || []
+                const bloqueadoPorInasistencia = ausenciasDelJugador.length >= 2
+                const bloqueado = !!estadoInfo || bloqueadoPorInasistencia
+                const disp = disponibilidades[j.id]
+                const motivo = estadoInfo
+                  ? `${estadoInfo.label}${j.estado_detalle ? ` — ${j.estado_detalle}` : ''}`
+                  : bloqueadoPorInasistencia
+                    ? `Faltó ${ausenciasDelJugador.length} días esta semana`
+                    : disp && disp.nivel !== 'normal'
+                      ? `Para entrenar: ${lineaDisponibilidad(disp, (f) => f.split('-').reverse().slice(0, 2).join('/'))}`
+                      : ''
+                const motivoRojo = bloqueado || disp?.semaforo === 'rojo'
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    disabled={bloqueado}
+                    aria-pressed={marcado}
+                    onClick={() => toggleConvocado(j.id, bloqueado)}
+                    className="relative rounded-xl p-2 text-center transition-transform active:scale-95 disabled:cursor-not-allowed"
+                    style={{
+                      minHeight: 96,
+                      backgroundColor: marcado ? P.fila : P.superficie,
+                      border: `2px solid ${marcado ? P.primario : 'var(--ui-compartido-borde)'}`,
+                      opacity: bloqueado ? 0.75 : 1,
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center"
+                      style={{ backgroundColor: P.primario, color: P.sobrePrimario, transform: marcado ? 'scale(1)' : 'scale(0)', transition: 'transform 0.18s cubic-bezier(0.3,1.6,0.5,1)' }}
+                    >
+                      ✓
+                    </span>
+                    {j.foto_url ? (
+                      <img src={j.foto_url} alt="" draggable={false} className="w-11 h-11 rounded-full object-cover mx-auto mb-1" />
+                    ) : (
+                      <span className="w-11 h-11 rounded-full flex items-center justify-center text-xs font-bold mx-auto mb-1" style={{ backgroundColor: P.fondo, color: P.primario }}>
+                        {`${j.nombre?.[0] || ''}${j.apellido?.[0] || ''}`.toUpperCase()}
+                      </span>
+                    )}
+                    <span className="block text-xs truncate" style={{ color: P.texto }}>{j.apellido}</span>
+                    {motivo && (
+                      <span className="block text-[10px] leading-tight mt-0.5" style={{ color: motivoRojo ? P.peligro : textoPartido(P.aviso) }}>
+                        {motivo}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="sticky bottom-2 z-10 flex items-center justify-between gap-3 rounded-xl px-4 py-3 mb-6" style={{ backgroundColor: P.primario, color: P.sobrePrimario }}>
+              <span className="text-sm font-bold" aria-live="polite">{cantidadConvocados} convocadas</span>
+              <button type="button" onClick={handleGuardarConvocados} disabled={guardando} className="text-sm font-bold px-3 rounded-lg disabled:opacity-50" style={{ minHeight: 40, backgroundColor: P.fondo, color: P.primario }}>
+                {guardando ? 'Guardando...' : 'Guardar →'}
+              </button>
+            </div>
+
+            <details className="mb-6">
+              <summary className="cursor-pointer text-sm font-medium mb-3" style={{ color: P.secundario, minHeight: 44 }}>
+                Dorsales y estadísticas del partido
+              </summary>
             <div className="overflow-x-auto rounded-xl mb-6" style={{ border: "1px solid var(--ui-compartido-borde)" }}>
               <table className="min-w-full text-xs" style={{ borderCollapse: 'collapse' }}>
                 <thead>
@@ -705,6 +772,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                 </tbody>
               </table>
             </div>
+            </details>
 
             {errorMsg && (
               <p className="text-sm mb-4" style={{ color: P.peligro }}>

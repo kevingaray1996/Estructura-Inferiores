@@ -1,0 +1,43 @@
+.hoja-inf-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: hoja-inf-velo-entra 0.2s ease-out;
+}
+.hoja-inf-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+  border-radius: 20px 20px 0 0;
+  padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
+  animation: hoja-inf-sube 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.2s ease;
+}
+.hoja-inf-asa {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 12px;
+  touch-action: none;
+  cursor: grab;
+}
+.hoja-inf-asa span {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+}
+@keyframes hoja-inf-sube {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes hoja-inf-velo-entra {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoja-inf-velo, .hoja-inf-panel { animation: none; }
+}

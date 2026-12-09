@@ -6,8 +6,17 @@ import { soloLogica } from './helpers/soloLogica.mjs'
 
 const base = '9701a2c2c551a433d757547b61584a6c9fcec88a'
 const leer = p => readFileSync(p, 'utf8').replaceAll('\r', '')
-test('Etapa 3 preserva estado, consultas, permisos, offline y handlers de ambas pantallas', () => {
-  for (const nombre of ['AsistenciaSection', 'PlanificacionSection']) {
+test('Asistencia sigue guardando, con cola offline y sin pasar lista a las no disponibles', () => {
+  const src = leer('src/components/AsistenciaSection.jsx')
+  assert.match(src, /from\('asistencias'\)\.upsert\(filas, \{ onConflict: 'fecha,jugador_id' \}\)/)
+  assert.match(src, /agregarPendiente\(\{ tipo: 'asistencia'/)
+  assert.match(src, /sincronizarPendientes\(supabase\)/)
+  assert.match(src, /separarPlantel\(jugadores\)/)
+  assert.match(src, /activas\.map\(\(j\) => j\.id\)\.filter\(\(id\) => !asistencias\[id\]\)/)
+  assert.match(src, /EncabezadoSeccion/)
+})
+test('Etapa 3 preserva estado, consultas, permisos, offline y handlers de Planificación', () => {
+  for (const nombre of ['PlanificacionSection']) {
     const ruta = `src/components/${nombre}.jsx`
     const actual = leer(ruta)
     const previo = execFileSync('git', ['show', `${base}:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
@@ -21,7 +30,7 @@ test('Etapa 3 preserva estado, consultas, permisos, offline y handlers de ambas 
   }
 })
 test('Asistencia ofrece estados seleccionables accesibles y listado adaptable', () => {
-  assert.match(leer('src/components/AsistenciaSection.jsx'), /aria-pressed=\{activo\}/)
+  assert.match(leer('src/components/asistencia/FilaAsistencia.jsx'), /aria-pressed=\{estado === 'presente'\}/)
   const css = leer('src/components/asistenciaPremium.css')
   assert.match(css, /max-width: 900px/)
   assert.match(css, /focus-visible/)

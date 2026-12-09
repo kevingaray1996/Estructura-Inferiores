@@ -8,14 +8,12 @@ import { obtenerFechaHoy } from '../utils/fecha'
 import { agregarPendiente, contarPendientes, sincronizarPendientes } from '../utils/colaOffline'
 import { generarAsistenciaPDF } from '../utils/herramientasDiferidas'
 import { puedePlanificar } from '../utils/planificacion'
+import { leerDisponibilidades } from '../utils/disponibilidad'
+import { OTROS_ESTADOS, armarMapaInicial, contarEstados, etiquetaFila, separarPlantel } from '../utils/asistenciaLista'
+import FilaAsistencia from './asistencia/FilaAsistencia'
+import HojaInferior from './ui/HojaInferior'
 
-const ESTADOS = [
-  { valor: 'presente', label: 'Presente', color: COLORES.exito },
-  { valor: 'tarde', label: 'Tarde', color: COLORES.acento },
-  { valor: 'ausente', label: 'Ausente', color: COLORES.peligro },
-  { valor: 'lesionado', label: 'Lesionado', color: 'var(--ui-peligro)' },
-  { valor: 'enfermo', label: 'Enfermo', color: 'var(--ui-neutro)' },
-]
+const fechaCorta = (f) => String(f).slice(0, 10).split('-').reverse().slice(0, 2).join('/')
 
 function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanificacion }) {
   const esTecnico = perfil.rol === 'tecnico'
@@ -28,6 +26,12 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [pendientes, setPendientes] = useState(0)
+  const [disponibilidades, setDisponibilidades] = useState({}) // jugadorId -> fila de disponibilidad para entrenar
+  const [filaOtra, setFilaOtra] = useState(null) // jugadora para la que se abrió «Otra»
+  const [verNoDisponibles, setVerNoDisponibles] = useState(false)
+
+  const { activas, noDisponibles } = separarPlantel(jugadores)
+  const resumenConteo = contarEstados(activas, asistencias)
 
   const [mostrarReporte, setMostrarReporte] = useState(false)
   const [reporteDesde, setReporteDesde] = useState(obtenerFechaHoy())
@@ -78,23 +82,27 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
         .order('apellido')
       setJugadores(jugadoresData || [])
 
-      const ids = (jugadoresData || []).map((j) => j.id)
+      // A las «No disponibles» (ya no vienen) no se les pasa lista: quedan aparte, con su motivo.
+      const { activas: aListar } = separarPlantel(jugadoresData || [])
+      const ids = aListar.map((j) => j.id)
       if (ids.length > 0) {
         const { data: asistenciasData } = await supabase
           .from('asistencias')
           .select('*')
           .eq('fecha', fecha)
           .in('jugador_id', ids)
-        const mapa = {}
+        const guardadas = {}
         ;(asistenciasData || []).forEach((a) => {
-          mapa[a.jugador_id] = a.estado
+          guardadas[a.jugador_id] = a.estado
         })
-        // Por defecto todos presentes; el técnico marca las excepciones.
-        ;(jugadoresData || []).forEach((j) => {
-          if (!mapa[j.id]) mapa[j.id] = 'presente'
-        })
-        setAsistencias(mapa)
+        // Disponibilidad para entrenar (sin datos clínicos). Si la tabla no está o no hay permiso, queda vacía.
+        const filasDisp = await leerDisponibilidades(supabase, ids)
+        const dispPorJugadora = Object.fromEntries(filasDisp.map((f) => [f.jugador_id, f]))
+        setDisponibilidades(dispPorJugadora)
+        // Por defecto todas presentes (las lesionadas, ya como lesionadas); el técnico marca las excepciones.
+        setAsistencias(armarMapaInicial(aListar, guardadas, dispPorJugadora))
       } else {
+        setDisponibilidades({})
         setAsistencias({})
       }
 
@@ -104,15 +112,12 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
   }, [categoriaId, fecha])
 
   function marcar(jugadorId, estado) {
-    setAsistencias((prev) => ({
-      ...prev,
-      [jugadorId]: prev[jugadorId] === estado ? undefined : estado,
-    }))
+    setAsistencias((prev) => ({ ...prev, [jugadorId]: estado }))
   }
 
   function marcarTodos(estado) {
     const nuevo = {}
-    jugadores.forEach((j) => {
+    activas.forEach((j) => {
       nuevo[j.id] = estado
     })
     setAsistencias(nuevo)
@@ -129,7 +134,7 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
         jugador_id: jugadorId,
         estado,
       }))
-    const idsSinMarcar = jugadores.map((j) => j.id).filter((id) => !asistencias[id])
+    const idsSinMarcar = activas.map((j) => j.id).filter((id) => !asistencias[id])
 
     if (!navigator.onLine) {
       agregarPendiente({ tipo: 'asistencia', fecha, filas, idsSinMarcar })
@@ -275,72 +280,99 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
 
         {jugadores.length > 0 && (
           <>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-xs" style={{ color: COLORES.textoMuted }}>
-                Marcar todos:
-              </span>
-              {ESTADOS.map((e) => (
-                <button
-                  key={e.valor}
-                  onClick={() => marcarTodos(e.valor)}
-                  className="text-xs px-2.5 py-1 rounded-full hover:opacity-80"
-                  style={{ backgroundColor: COLORES.fondoTarjeta, color: textoGestion(e.color), border: `1px solid ${COLORES.borde}` }}
-                >
-                  {e.label}
-                </button>
+            <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs" style={{ color: COLORES.textoMuted }}>
+                  Marcar todas:
+                </span>
+                {[{ valor: 'presente', label: 'Sí', color: COLORES.exito }, { valor: 'ausente', label: 'No', color: COLORES.peligro }].map((e) => (
+                  <button
+                    key={e.valor}
+                    type="button"
+                    onClick={() => marcarTodos(e.valor)}
+                    className="text-xs px-3 rounded-full hover:opacity-80"
+                    style={{ minHeight: 36, backgroundColor: COLORES.fondoTarjeta, color: textoGestion(e.color), border: `1px solid ${COLORES.borde}` }}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs" style={{ color: COLORES.textoMuted }} aria-live="polite">
+                {resumenConteo.presente + resumenConteo.tarde} de {activas.length} vienen
+                {resumenConteo.ausente > 0 && ` · ${resumenConteo.ausente} faltan`}
+                {resumenConteo.lesionado > 0 && ` · ${resumenConteo.lesionado} lesionadas`}
+                {resumenConteo.enfermo > 0 && ` · ${resumenConteo.enfermo} enfermas`}
+              </p>
+            </div>
+            <p className="text-[11px] mb-3" style={{ color: COLORES.textoMuted }}>
+              Tocá Sí, No u Otra. También podés deslizar la fila: a la derecha viene, a la izquierda falta.
+            </p>
+
+            <div className="asistencia-listado mb-6 space-y-2">
+              {activas.map((j) => (
+                <FilaAsistencia
+                  key={j.id}
+                  jugadora={j}
+                  estado={asistencias[j.id]}
+                  etiqueta={etiquetaFila(j, disponibilidades[j.id], fechaCorta)}
+                  onMarcar={(estado) => marcar(j.id, estado)}
+                  onOtra={() => setFilaOtra(j)}
+                />
               ))}
             </div>
 
-            <div className="asistencia-listado mb-6">
-              {jugadores.map((j) => (
-                <div
-                  key={j.id}
-                  className="asistencia-jugadora flex items-center justify-between gap-2 p-2.5 rounded-xl flex-wrap"
-                  style={inputStyle}
+            {noDisponibles.length > 0 && (
+              <div className="mb-6 rounded-xl" style={{ backgroundColor: COLORES.fondoTarjeta, border: `1px solid ${COLORES.borde}` }}>
+                <button
+                  type="button"
+                  onClick={() => setVerNoDisponibles((v) => !v)}
+                  aria-expanded={verNoDisponibles}
+                  className="w-full flex items-center justify-between gap-2 p-3 text-sm"
+                  style={{ minHeight: 44, color: COLORES.texto }}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {j.foto_url ? (
-                      <img
-                        src={j.foto_url}
-                        alt={`${j.apellido}, ${j.nombre}`}
-                        className="w-7 h-7 rounded-full object-cover shrink-0"
-                      />
-                    ) : (
-                      <span
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0"
-                        style={{ backgroundColor: COLORES.fondoPagina, color: COLORES.textoSecundario }}
-                      >
-                        {`${j.nombre?.[0] || ''}${j.apellido?.[0] || ''}`.toUpperCase()}
-                      </span>
-                    )}
-                    <p className="text-sm truncate" style={{ color: COLORES.texto }}>
-                      {j.apellido}, {j.nombre}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0 flex-wrap">
-                    {ESTADOS.map((e) => {
-                      const activo = asistencias[j.id] === e.valor
-                      return (
-                        <button
-                          key={e.valor}
-                          aria-pressed={activo}
-                          aria-label={`${j.apellido}, ${j.nombre}: ${e.label}`}
-                          onClick={() => marcar(j.id, e.valor)}
-                          className="text-[10px] px-2 py-1 rounded-full transition-opacity hover:opacity-80"
-                          style={{
-                            backgroundColor: activo ? e.color : COLORES.fondoPagina,
-                            color: activo ? textoSobreEstado(e.color) : COLORES.textoSecundario,
-                            fontWeight: activo ? 700 : 400,
-                          }}
-                        >
-                          {e.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+                  <span>No disponibles ({noDisponibles.length})</span>
+                  <span aria-hidden="true">{verNoDisponibles ? '▲' : '▼'}</span>
+                </button>
+                {verNoDisponibles && (
+                  <ul className="px-3 pb-3 space-y-2">
+                    {noDisponibles.map((j) => (
+                      <li key={j.id} className="text-sm" style={{ color: COLORES.textoSecundario }}>
+                        <span style={{ color: COLORES.texto }}>{j.apellido}, {j.nombre}</span>
+                        <span className="block text-xs" style={{ color: COLORES.textoMuted }}>
+                          {j.estado_detalle || 'Sin motivo escrito'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <HojaInferior
+              abierta={!!filaOtra}
+              onCerrar={() => setFilaOtra(null)}
+              titulo={filaOtra ? `${filaOtra.apellido}, ${filaOtra.nombre}` : ''}
+            >
+              <div className="space-y-2">
+                {OTROS_ESTADOS.map((o) => (
+                  <button
+                    key={o.valor}
+                    type="button"
+                    onClick={() => { marcar(filaOtra.id, o.valor); setFilaOtra(null) }}
+                    className="w-full text-left px-4 rounded-xl text-sm"
+                    style={{
+                      minHeight: 48,
+                      backgroundColor: asistencias[filaOtra?.id] === o.valor ? COLORES.acento : COLORES.fondoPagina,
+                      color: asistencias[filaOtra?.id] === o.valor ? textoSobreEstado(COLORES.acento) : COLORES.texto,
+                      border: `1px solid ${COLORES.borde}`,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </HojaInferior>
 
             {pendientes > 0 && (
               <p className="text-xs mb-3" style={{ color: COLORES.acento }}>
