@@ -9,6 +9,7 @@ import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import EstadoVacio from './ui/EstadoVacio'
 import AvisarConvocatoria from './avisos/AvisarConvocatoria'
 import HojaInferior from './ui/HojaInferior'
+import { LINEAS_INICIALES, centrarLineas, codigosPorJugadora, moverLinea, nombreFormacion, contarZonas } from '../utils/formacionLineas'
 import { mensajeError } from '../utils/mensajesError'
 import { leerDisponibilidades, lineaDisponibilidad, resumenDisponibilidad } from '../utils/disponibilidad'
 import { fechaArgentina } from '../utils/planificacion'
@@ -70,6 +71,9 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
 
   const [formacion, setFormacion] = useState('4-4-2')
   const [puestoAbierto, setPuestoAbierto] = useState(null) // puesto vacío de la cancha para el que se elige jugadora
+  const [puestoDe, setPuestoDe] = useState({}) // jugadorId -> código del puesto que ocupó (el círculo vacío no vuelve aunque se mueva)
+  const [lineas, setLineas] = useState(LINEAS_INICIALES) // líneas punteadas Defensa / Mediocampo / Ataque (y en %)
+  const [lineaArrastrada, setLineaArrastrada] = useState(null)
   const [posiciones, setPosiciones] = useState({}) // jugadorId -> { x, y } en % (0-100) dentro de la cancha
   const [arrastrando, setArrastrando] = useState(null) // jugadorId que se está moviendo
   const fieldRef = useRef(null)
@@ -115,6 +119,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
       .single()
     setPartido(partidoData)
     if (partidoData?.formacion) setFormacion(partidoData.formacion)
+    setLineas(centrarLineas(FORMACIONES[partidoData?.formacion] || []))
     setDestacadosRival(partidoData?.destacados_rival || '')
 
     setGolesLocal(partidoData?.goles_local ?? '')
@@ -350,6 +355,11 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
   }
 
   function quitarDeCancha(jugadorId) {
+    setPuestoDe((prev) => {
+      const copia = { ...prev }
+      delete copia[jugadorId]
+      return copia
+    })
     setPosiciones((prev) => {
       const copia = { ...prev }
       delete copia[jugadorId]
@@ -369,13 +379,17 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
       .sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99))
 
     const nuevaPosiciones = {}
+    const nuevosPuestos = {}
     slots.forEach((slot, i) => {
       const entrada = ordenados[i]
       if (entrada) {
         nuevaPosiciones[entrada.jugadorId] = { x: slot.x, y: slot.y }
+        nuevosPuestos[entrada.jugadorId] = slot.codigo
       }
     })
     setPosiciones(nuevaPosiciones)
+    setPuestoDe(nuevosPuestos)
+    setLineas(centrarLineas(slots))
   }
 
   function cambiarFormacion(nueva) {
@@ -389,7 +403,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
 
   async function handleGuardarFormacion() {
     setGuardando(true)
-    await supabase.from('partidos').update({ formacion }).eq('id', partidoId)
+    await supabase.from('partidos').update({ formacion: nombreFormacion(posiciones, lineas) || formacion }).eq('id', partidoId)
 
     for (const c of citacionesExistentes) {
       const pos = posiciones[c.jugador_id]
@@ -468,11 +482,27 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
   const enCancha = convocadosOrdenados.filter((c) => posiciones[c.jugadorId])
   const enBanco = convocadosOrdenados.filter((c) => !posiciones[c.jugadorId])
   // Puestos de la formación que nadie ocupa todavía (a menos de 9 puntos de distancia).
+  // Un puesto ya usado no vuelve a mostrarse vacío aunque la jugadora se haya movido de lugar.
   const puestosVacios = (FORMACIONES[formacion] || []).filter(
-    (p) => !Object.values(posiciones).some((pos) => Math.hypot(pos.x - p.x, pos.y - p.y) < 9),
+    (p) =>
+      !Object.entries(puestoDe).some(([id, codigo]) => codigo === p.codigo && posiciones[id]) &&
+      !Object.values(posiciones).some((pos) => Math.hypot(pos.x - p.x, pos.y - p.y) < 9),
   )
+  const formacionCalculada = nombreFormacion(posiciones, lineas)
+  const zonas = contarZonas(posiciones, lineas)
+  const codigos = codigosPorJugadora(posiciones, lineas)
+  const yDeCursor = (e) => {
+    const rect = fieldRef.current?.getBoundingClientRect()
+    return rect ? ((e.clientY - rect.top) / rect.height) * 100 : null
+  }
+  function arrastrarLinea(e, cual) {
+    if (lineaArrastrada !== cual) return
+    const y = yDeCursor(e)
+    if (y !== null) setLineas((prev) => moverLinea(cual, y, prev))
+  }
   function ponerEnPuesto(jugadorId, puesto) {
     setPosiciones((prev) => ({ ...prev, [jugadorId]: { x: puesto.x, y: puesto.y } }))
+    setPuestoDe((prev) => ({ ...prev, [jugadorId]: puesto.codigo }))
     setPuestoAbierto(null)
   }
 
@@ -884,17 +914,22 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                   Formación
                 </label>
                 <select
-                  value={formacion}
-                  onChange={(e) => cambiarFormacion(e.target.value)}
+                  value={FORMACIONES[formacion] ? formacion : ''}
+                  onChange={(e) => e.target.value && cambiarFormacion(e.target.value)}
                   className="p-2.5 rounded-xl ui-control outline-none text-sm"
                   style={{ backgroundColor: P.superficie, border: "1px solid var(--ui-compartido-borde)", color: P.texto }}
                 >
+                  {!FORMACIONES[formacion] && <option value="">Armada a mano ({formacion})</option>}
                   {Object.keys(FORMACIONES).map((f) => (
                     <option key={f} value={f}>
                       {f}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="px-1" aria-live="polite">
+                <p className="text-xs uppercase tracking-wide" style={{ color: P.tenue }}>Formación hoy</p>
+                <p className="text-2xl font-black" style={{ color: P.primario, fontFamily: 'var(--fuente-titulo)' }}>{formacionCalculada || '—'}</p>
               </div>
               <button
                 onClick={handleRestablecerPosiciones}
@@ -906,7 +941,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
             </div>
 
             <p className="text-xs mb-3" style={{ color: P.tenue }}>
-              Tocá un círculo vacío de la cancha para elegir quién juega ahí. También podés arrastrar a cada jugadora donde quieras.
+              Tocá un círculo vacío para elegir quién juega ahí y arrastrá a cada jugadora donde quieras. Las dos líneas punteadas marcan hasta dónde llega la defensa, el medio y el ataque: movelas y el sistema (4-3-3, 3-5-2…) se arma solo.
             </p>
 
             <div className="grid md:grid-cols-[1fr_260px] gap-6 mb-6">
@@ -922,21 +957,6 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                 }}
               >
                 <div
-                  className="absolute left-0 right-0"
-                  style={{ top: '50%', borderTop: '1px solid rgba(240,242,245,0.15)' }}
-                />
-                <div
-                  className="absolute rounded-full"
-                  style={{
-                    width: '22%',
-                    aspectRatio: '1 / 1',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    border: '1px solid rgba(240,242,245,0.15)',
-                  }}
-                />
-                <div
                   className="absolute"
                   style={{
                     width: '44%',
@@ -947,6 +967,46 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                     borderBottom: 'none',
                   }}
                 />
+
+                {[
+                  { k: 'ataque', de: 0, a: lineas.ataque, nombre: 'Ataque', n: zonas.ataque },
+                  { k: 'medio', de: lineas.ataque, a: lineas.defensa, nombre: 'Medio', n: zonas.medio },
+                  { k: 'defensa', de: lineas.defensa, a: 86, nombre: 'Defensa', n: zonas.defensa },
+                ].map((z) => (
+                  <span
+                    key={z.k}
+                    aria-hidden="true"
+                    className="absolute right-2 text-[9px] font-bold uppercase tracking-wider"
+                    style={{ top: `${(z.de + z.a) / 2}%`, transform: 'translateY(-50%)', color: 'rgba(240,242,245,0.45)', pointerEvents: 'none' }}
+                  >
+                    {z.nombre} {z.n}
+                  </span>
+                ))}
+
+                {['ataque', 'defensa'].map((cual) => (
+                  <div
+                    key={cual}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={cual === 'ataque' ? 'Línea entre mediocampo y ataque' : 'Línea entre defensa y mediocampo'}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(lineas[cual])}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp') { e.preventDefault(); setLineas((prev) => moverLinea(cual, prev[cual] - 2, prev)) }
+                      if (e.key === 'ArrowDown') { e.preventDefault(); setLineas((prev) => moverLinea(cual, prev[cual] + 2, prev)) }
+                    }}
+                    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setLineaArrastrada(cual) }}
+                    onPointerMove={(e) => arrastrarLinea(e, cual)}
+                    onPointerUp={(e) => { if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); setLineaArrastrada(null) }}
+                    onPointerCancel={() => setLineaArrastrada(null)}
+                    className="absolute left-0 right-0 flex items-center"
+                    style={{ top: `${lineas[cual]}%`, height: 28, transform: 'translateY(-50%)', cursor: 'ns-resize', touchAction: 'none', zIndex: 0 }}
+                  >
+                    <div className="w-full" style={{ borderTop: `2px dashed ${lineaArrastrada === cual ? 'rgba(244,196,0,1)' : 'rgba(244,196,0,0.65)'}` }} />
+                    <span aria-hidden="true" className="absolute left-1 rounded-full" style={{ width: 16, height: 16, backgroundColor: 'rgba(244,196,0,0.9)', top: 6 }} />
+                  </div>
+                ))}
 
                 {puestosVacios.map((p) => (
                   <button
@@ -1007,6 +1067,9 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                       >
                         {c.jugador?.apellido}
                       </p>
+                      <span className="text-[9px] font-bold mt-0.5 px-1.5 rounded" style={{ backgroundColor: 'var(--ui-acento)', color: 'var(--ui-texto-sobre-acento)' }}>
+                        {codigos[c.jugadorId]}
+                      </span>
                       <button
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
