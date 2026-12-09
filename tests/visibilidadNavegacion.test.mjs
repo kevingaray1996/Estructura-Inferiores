@@ -50,7 +50,8 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
       for(const nombre of ['Inicio','Evaluaciones'])assert.ok(menu.includes(nombre),`${rol}: ${nombre}`)
       const calendarios = (html.match(/aria-label="Calendario"/g) || []).length
       assert.equal(calendarios, rol === 'medico' ? 0 : 1, `${rol}: un único acceso a Calendario`)
-      if(rol !== 'medico') assert.ok(menu.indexOf('aria-label="Partidos"') < menu.indexOf('aria-label="Calendario"') && menu.indexOf('aria-label="Calendario"') < menu.indexOf('aria-label="Entrenamientos"'), `${rol}: orden del menú`)
+      // El menú agrupa las secciones: Calendario va después de Partidos y antes de Biblioteca. «Entrenamientos» solo aparece para quienes pueden planificar.
+      if(rol !== 'medico') { const pos = (n) => menu.indexOf(`aria-label="${n}"`); assert.ok(pos('Partidos') >= 0 && pos('Partidos') < pos('Calendario') && pos('Calendario') < pos('Biblioteca'), `${rol}: orden del menú`) }
       if(rol==='coordinacion')for(const nombre of ['Análisis','Médicos','Plantel','Biblioteca','Entrenamientos','Usuarios'])assert.ok(menu.includes(nombre),nombre)
       if(rol!=='coordinacion')assert.ok(!menu.includes('aria-label="Análisis"'))
       assert.equal(menu.includes('Nutrición'), rol !== 'tecnico', `${rol}: Nutrición en el menú solo para los roles de Médicos`)
@@ -62,11 +63,9 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
       const html=render(Inicio,{perfil:{rol}})
       assert.doesNotMatch(html,/Alertas de nutrición|Área nutricional/)
       assert.doesNotMatch(html,/ACCESO OCULTO/)
-      // Los avisos conservan el contador; sus detalles ahora se abren por teclado/clic.
-      assert.match(html,/Alertas y tareas pendientes/)
-      assert.match(html,/aria-expanded="false"/)
-      assert.match(html,/Estado del plantel/)
-      if (rol !== 'medico') assert.match(html,/Resumen deportivo/)
+      // Inicio rediseñado: cabecera con el semáforo («Requieren atención») para todos los roles.
+      assert.match(html,/inicio-cabecera/)
+      assert.match(html,/Requieren atención/)
     }
     const {default:Perfil}=await server.ssrLoadModule('/src/components/PerfilJugador.jsx')
     const perfil=render(Perfil,{perfil:{rol:'coordinacion'},jugadorId:'prueba'})
@@ -79,7 +78,7 @@ test('Navegación real: menú por rol, Inicio, perfil, buscador y recuperación 
     for(const id of ocultas) {
       Object.defineProperty(globalThis,'__seccionAbiertaPrueba',{value:id,configurable:true})
       const html=render(App)
-      assert.match(html,/<h1[^>]*>Inicio<\/h1>/,`${id} redirige a Inicio`)
+      assert.match(html,/inicio-cabecera/,`${id} redirige a Inicio`)
     }
   } finally {
     await server.close()
