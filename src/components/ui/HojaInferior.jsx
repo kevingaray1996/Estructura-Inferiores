@@ -3,7 +3,8 @@ import { COLORES } from '../../theme'
 import './hojaInferior.css'
 
 // Hoja que sube desde abajo. Se cierra tocando afuera, con Esc, con la X o agarrando la rayita y bajándola.
-function HojaInferior({ abierta, onCerrar, titulo, children }) {
+// Con `completa` ocupa casi toda la pantalla (para fichas largas) y no muestra el título: la ficha trae el suyo.
+function HojaInferior({ abierta, onCerrar, titulo, children, completa = false }) {
   const panel = useRef(null)
   const inicio = useRef(null)
   const bajada = useRef(0)
@@ -43,7 +44,7 @@ function HojaInferior({ abierta, onCerrar, titulo, children }) {
     <div className="hoja-inf-velo" onClick={onCerrar}>
       <div
         ref={panel}
-        className="hoja-inf-panel"
+        className={`hoja-inf-panel${completa ? ' completa' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
@@ -59,6 +60,7 @@ function HojaInferior({ abierta, onCerrar, titulo, children }) {
         >
           <span style={{ backgroundColor: COLORES.borde }} />
         </div>
+        {!completa && (
         <div className="flex items-center justify-between gap-3 mb-3">
           <p className="font-bold text-base">{titulo}</p>
           <button
@@ -71,6 +73,7 @@ function HojaInferior({ abierta, onCerrar, titulo, children }) {
             ✕
           </button>
         </div>
+        )}
         {children}
       </div>
     </div>

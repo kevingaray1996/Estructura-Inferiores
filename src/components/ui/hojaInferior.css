@@ -41,3 +41,16 @@
 @media (prefers-reduced-motion: reduce) {
   .hoja-inf-velo, .hoja-inf-panel { animation: none; }
 }
+.hoja-inf-panel.completa {
+  max-width: 1100px;
+  height: 94vh;
+  max-height: 94vh;
+  padding: 0 0 env(safe-area-inset-bottom);
+}
+.hoja-inf-panel.completa .hoja-inf-asa {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: inherit;
+  padding: 10px 0 8px;
+}

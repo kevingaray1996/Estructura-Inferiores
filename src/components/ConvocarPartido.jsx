@@ -8,6 +8,7 @@ import { fechaHora } from '../utils/formatoFecha'
 import EncabezadoSeccion from './ui/EncabezadoSeccion'
 import EstadoVacio from './ui/EstadoVacio'
 import AvisarConvocatoria from './avisos/AvisarConvocatoria'
+import HojaInferior from './ui/HojaInferior'
 import { mensajeError } from '../utils/mensajesError'
 import { leerDisponibilidades, lineaDisponibilidad, resumenDisponibilidad } from '../utils/disponibilidad'
 import { fechaArgentina } from '../utils/planificacion'
@@ -68,6 +69,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
   const [inasistenciasSemana, setInasistenciasSemana] = useState({}) // jugadorId -> array de fechas ausente/enfermo esta semana
 
   const [formacion, setFormacion] = useState('4-4-2')
+  const [puestoAbierto, setPuestoAbierto] = useState(null) // puesto vacío de la cancha para el que se elige jugadora
   const [posiciones, setPosiciones] = useState({}) // jugadorId -> { x, y } en % (0-100) dentro de la cancha
   const [arrastrando, setArrastrando] = useState(null) // jugadorId que se está moviendo
   const fieldRef = useRef(null)
@@ -465,6 +467,14 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
 
   const enCancha = convocadosOrdenados.filter((c) => posiciones[c.jugadorId])
   const enBanco = convocadosOrdenados.filter((c) => !posiciones[c.jugadorId])
+  // Puestos de la formación que nadie ocupa todavía (a menos de 9 puntos de distancia).
+  const puestosVacios = (FORMACIONES[formacion] || []).filter(
+    (p) => !Object.values(posiciones).some((pos) => Math.hypot(pos.x - p.x, pos.y - p.y) < 9),
+  )
+  function ponerEnPuesto(jugadorId, puesto) {
+    setPosiciones((prev) => ({ ...prev, [jugadorId]: { x: puesto.x, y: puesto.y } }))
+    setPuestoAbierto(null)
+  }
 
   return (
     <div className="p-6 md:p-10">
@@ -896,8 +906,7 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
             </div>
 
             <p className="text-xs mb-3" style={{ color: P.tenue }}>
-              Al elegir una formación, los convocados se ordenan según sus puestos (por dorsal). Después podés
-              arrastrar a cada jugador donde quieras.
+              Tocá un círculo vacío de la cancha para elegir quién juega ahí. También podés arrastrar a cada jugadora donde quieras.
             </p>
 
             <div className="grid md:grid-cols-[1fr_260px] gap-6 mb-6">
@@ -938,6 +947,22 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                     borderBottom: 'none',
                   }}
                 />
+
+                {puestosVacios.map((p) => (
+                  <button
+                    key={p.codigo}
+                    type="button"
+                    onClick={() => setPuestoAbierto(p)}
+                    aria-label={`Elegir jugadora para ${p.label}`}
+                    className="absolute flex items-center justify-center rounded-full text-[10px] font-bold"
+                    style={{
+                      left: `${p.x}%`, top: `${p.y}%`, width: 40, height: 40, transform: 'translate(-50%, -50%)',
+                      border: '2px dashed rgba(240,242,245,0.8)', backgroundColor: 'rgba(0,0,0,0.25)', color: '#F0F2F5',
+                    }}
+                  >
+                    {p.codigo}
+                  </button>
+                ))}
 
                 {enCancha.map((c) => {
                   const pos = posiciones[c.jugadorId]
@@ -1029,6 +1054,30 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
                 </div>
               </div>
             </div>
+
+            <HojaInferior
+              abierta={!!puestoAbierto}
+              onCerrar={() => setPuestoAbierto(null)}
+              titulo={puestoAbierto ? `Quién juega de ${puestoAbierto.label}` : ''}
+            >
+              <div className="space-y-2">
+                {enBanco.map((c) => (
+                  <button
+                    key={c.jugadorId}
+                    type="button"
+                    onClick={() => ponerEnPuesto(c.jugadorId, puestoAbierto)}
+                    className="w-full flex items-center gap-3 px-3 rounded-xl text-left text-sm"
+                    style={{ minHeight: 48, backgroundColor: P.fondo, border: '1px solid var(--ui-compartido-borde)', color: P.texto }}
+                  >
+                    <span className="w-8 h-8 flex items-center justify-center rounded-full text-xs font-bold shrink-0" style={{ backgroundColor: P.superficie, color: P.primario }}>{c.dorsal ?? '·'}</span>
+                    <span className="truncate">{c.jugador?.apellido}, {c.jugador?.nombre}</span>
+                  </button>
+                ))}
+                {enBanco.length === 0 && (
+                  <p className="text-sm" style={{ color: P.tenue }}>Todas las convocadas ya están en la cancha. Sacá a una (✕) para cambiarla.</p>
+                )}
+              </div>
+            </HojaInferior>
 
             <button
               onClick={handleGuardarFormacion}
