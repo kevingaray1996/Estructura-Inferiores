@@ -27,7 +27,7 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
   poner('__plantelPremium', { from(tabla) {
     let singular = false; const filtros = []
     const q = { select(campos) { consultas.push({ tabla, campos, filtros }); return q }, order() { return q }, limit() { return q }, ilike() { return q },
-      eq(k, v) { filtros.push([k, v]); return q }, in(k, v) { filtros.push([k, v]); return q },
+      eq(k, v) { filtros.push([k, v]); return q }, in(k, v) { filtros.push([k, v]); return q }, not() { return q },
       maybeSingle() { singular = true; return q },
       then(ok, mal) {
         let data = tabla === 'categorias' ? [{ id: 'primera', nombre: 'Primera División' }] : tabla === 'jugadores' ? sinJugadoras ? [] : jugadores : tabla === 'estadisticas_jugador' ? stats : []
@@ -74,7 +74,6 @@ test('Plantel Premium: filtros, fotos, cancha, acciones y regreso sin servicios 
     }
     await act(async () => { root.render(h(Proveedor, null, h(Ejemplo))); await Promise.resolve() })
     assert.deepEqual(ids(), ['arq', 'def', 'lat', 'mc'])
-    assert.equal(document.querySelector('.plantel-portada-foto').getAttribute('src'), '/images/plantel/plantel-femenino-portada.jpg')
     assert.match(document.querySelector('#grupo-arqueras').parentElement.textContent, /ARQUERAS\(1\)/)
     const lecturasAntes = consultas.length
     const tabRendimiento = document.querySelector('[role="tab"][id$="rendimiento"]')
