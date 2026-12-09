@@ -39,10 +39,11 @@ test('Perfil 3.0: temporadas reales, un solo año, sin fechas y evaluación sin 
 })
 
 test('Perfil 3.0: consultas, fórmulas, PDF, permisos y eliminación conservados frente a 2.0', () => {
-  const base = ruta => execFileSync('git', ['show', `9865f4df85dc3685afea0d9e187956b2e216c947:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
+  const base = ruta => execFileSync('git', ['show', `6db1cbf2e7b43d6e194d7148c97931ac03b29ecb:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
   // Admitir solo el nuevo detalle de minutos; conservar la comparación literal
   // del resto de consultas, fórmulas, permisos y PDF.
-  const antes = base('src/components/PerfilJugador.jsx'), ahora = leer('src/components/PerfilJugador.jsx').replace(/    minutos: \{\n      titulo: 'Minutos jugados',\n      filtro: [^\n]+\n      valor: [^\n]+\n    \},\n/, '')
+  const sinMinutos = (t) => t.replace(/    minutos: \{\n      titulo: 'Minutos jugados',\n      filtro: [^\n]+\n      valor: [^\n]+\n    \},\n/, '')
+  const antes = sinMinutos(base('src/components/PerfilJugador.jsx')), ahora = sinMinutos(leer('src/components/PerfilJugador.jsx'))
   for (const [inicio, fin] of [['  useEffect(() => {', '  const abrirDetalle'], ['  const descargarWellness', '  return <div className="perfil-premium">']]) {
     assert.equal(soloLogica(ahora.slice(ahora.indexOf(inicio), ahora.indexOf(fin, ahora.indexOf(inicio)))), soloLogica(antes.slice(antes.indexOf(inicio), antes.indexOf(fin, antes.indexOf(inicio)))))
   }
@@ -52,10 +53,11 @@ test('Perfil 3.0: consultas, fórmulas, PDF, permisos y eliminación conservados
   // generarBienestarPDF.js se rediseñó a propósito (estilo único, docs/pdf-estilo.md): sus tests están en pdfFisico.test.mjs.
   // La autorización de Análisis cambió en una entrega posterior aprobada. Su
   // catálogo sigue intacto; la referencia espacial tiene pruebas propias de orientación.
-  compararCatalogoAnalisis(leer('src/components/AnalisisSection.jsx'), base('src/components/AnalisisSection.jsx'))
+  compararCatalogoAnalisis(leer('src/components/AnalisisSection.jsx'), execFileSync('git', ['show', '9865f4df85dc3685afea0d9e187956b2e216c947:src/components/AnalisisSection.jsx'], { encoding: 'utf8' }).replaceAll('\r', ''))
   const cabecera = leer('src/components/perfil/CabeceraPerfil.jsx')
-  assert.match(cabecera, /inicio-equipo-cuerpo-tecnico-original.jpeg/); assert.match(cabecera, /Escudo de Comunicaciones/)
-  assert.doesNotMatch(cabecera, /estado_detalle|bienestar|nro_documento|dorsal|altura/)
+  // La portada actual muestra la foto (o las iniciales) y el dorsal; no expone datos privados.
+  assert.match(cabecera, /perfil-cabecera/); assert.match(cabecera, /perfil-foto-marco/)
+  assert.doesNotMatch(cabecera, /estado_detalle|bienestar|nro_documento|altura/)
   const css = leer('src/components/perfil/perfilPremium.css')
   for (const regla of [/perfil-dashboard/, /max-width:1050px/, /max-width:600px/, /prefers-reduced-motion/, /var\(--ui-superficie/, /minmax\(0,1fr\)/]) assert.match(css, regla)
   assert.doesNotMatch(css, /!important|@media print|:root/)

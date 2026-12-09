@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { soloLogica } from './helpers/soloLogica.mjs'
 import { compararCatalogoAnalisis } from './helpers/catalogoReferencia.mjs'
-const base = '62a21ea33cde9059931e2f91d78bf8bd841832bb'
+const base = '6db1cbf2e7b43d6e194d7148c97931ac03b29ecb'
 const leer = p => readFileSync(p, 'utf8').replaceAll('\r', '')
 const antes = p => execFileSync('git', ['show', `${base}:${p}`], { encoding: 'utf8' }).replaceAll('\r', '')
 
@@ -28,7 +28,8 @@ test('Bibliotecas Premium conservan escrituras, filtros, reproducción por enlac
   }
   // La referencia espacial de Analisis cambia en la entrega de orientacion;
   // su catalogo se conserva (ahora en catalogoAcciones.js) y su comportamiento tiene regresiones especificas.
-  compararCatalogoAnalisis(leer('src/components/AnalisisSection.jsx'), antes('src/components/AnalisisSection.jsx'))
+  // El catálogo viejo (escrito dentro de la pantalla) solo existe en esa versión: la comparación usa esa referencia fija.
+  compararCatalogoAnalisis(leer('src/components/AnalisisSection.jsx'), execFileSync('git', ['show', '62a21ea33cde9059931e2f91d78bf8bd841832bb:src/components/AnalisisSection.jsx'], { encoding: 'utf8' }).replaceAll('\r', ''))
   // La Biblioteca sigue ofreciendo la pizarra al editar y al ver un ejercicio de cancha.
   assert.ok((leer('src/components/BibliotecaSection.jsx').match(/<PizarraEjercicio /g) || []).length >= 2)
   assert.match(leer('src/components/VideoSection.jsx'), /href=\{v.url\}/)

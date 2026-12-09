@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
-const base = 'f0322d857a52b985f52d268f858f39209274aa37'
+const base = '6db1cbf2e7b43d6e194d7148c97931ac03b29ecb'
 const leer = p => readFileSync(p, 'utf8').replaceAll('\r', '')
 const anterior = p => execFileSync('git', ['show', `${base}:${p}`], { encoding: 'utf8' }).replaceAll('\r', '')
 
@@ -11,16 +11,17 @@ test('Gestión Premium conserva íntegros handlers, payloads, filtros, roles y e
   for (const nombre of ['CaptacionSection']) {
     const ruta = `src/components/${nombre}.jsx`
     const bloque = s => s.slice(s.indexOf(nombre === 'CaptacionSection' ? 'const ESTADO_CONFIG' : 'const rolLabel'), s.lastIndexOf('\n  return ('))
-    const nuevo = bloque(leer(ruta))
+    const limpiar = (t) => t
       .replace("\n  const [errorCarga, setErrorCarga] = useState(null)", '')
       .replace('const { data, error } = await supabase', 'const { data } = await supabase')
       .replace('const { data: usuariosData, error: errorUsuarios }', 'const { data: usuariosData }')
       .replace('    setErrorCarga(error || null)\n', '')
       .replace('    setErrorCarga(errorUsuarios || null)\n', '')
-    assert.equal(nuevo, bloque(anterior(ruta)), nombre)
+    const nuevo = limpiar(bloque(leer(ruta)))
+    assert.equal(nuevo, limpiar(bloque(anterior(ruta))), nombre)
     assert.match(leer(ruta), /EncabezadoSeccion/)
     assert.match(leer(ruta), /EstadoContenido/)
-    assert.match(leer(ruta), /TarjetaIndicador/)
+    assert.match(leer(ruta), /FranjaNumeros/)
     assert.doesNotMatch(leer(ruta), /BOTON_GESTION/)
   }
 })

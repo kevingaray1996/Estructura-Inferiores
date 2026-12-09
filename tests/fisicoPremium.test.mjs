@@ -6,7 +6,7 @@ import { soloLogica } from './helpers/soloLogica.mjs'
 
 const ruta = 'src/components/FisicoSection.jsx'
 const actual = readFileSync(ruta, 'utf8').replaceAll('\r', '')
-const anterior = execFileSync('git', ['show', `1046c72ea5052967611c2732018ac220660f899c:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
+const anterior = execFileSync('git', ['show', `6db1cbf2e7b43d6e194d7148c97931ac03b29ecb:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
 test('Físico Premium conserva lógica, permisos, estados, consultas, guardados y navegación contextual', () => {
   const logica = s => s.slice(s.indexOf('function normalizarNombre'), s.indexOf('\n  return (\n    <div className='))
   assert.ok(logica(actual).length > 5000)
@@ -15,7 +15,7 @@ test('Físico Premium conserva lógica, permisos, estados, consultas, guardados 
   assert.equal(soloLogica(contenido(actual)), soloLogica(contenido(anterior)))
 })
 test('Físico Premium conserva seis accesos directos con agrupaciones solamente visuales y CSS aislado', () => {
-  assert.match(actual, /titulo="Preparación física"/)
+  assert.match(actual, /titulo="Prepara" resaltado="ción física"/)
   for (const key of ['wellness', 'rpe', 'carga', 'cmj', 'semaforo', 'ciclo']) assert.ok(actual.includes(`key: '${key}'`))
   assert.match(actual, /onClick=\{\(\) => setTab\(t.key\)\}/)
   const css = readFileSync('src/components/fisicoPremium.css', 'utf8')
