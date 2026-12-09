@@ -50,7 +50,9 @@ test('Accesos Calendario: Inicio, orden por rol, menú compacto y móvil, sin du
       await render(Layout, { perfil: { rol }, seccionActiva: 'inicio', onCambiarSeccion: s => destinos.push(s) })
       const botones = [...document.querySelectorAll('nav button')].map(b => b.getAttribute('aria-label'))
       assert.equal(document.querySelectorAll('button[aria-label="Calendario"]').length, rol === 'medico' ? 0 : 1)
-      for (const oculta of ['Representantes', 'Pensión', 'Selección', 'Contratos', 'Psicología', 'Nutrición']) assert.ok(!botones.includes(oculta))
+      for (const oculta of ['Representantes', 'Pensión', 'Selección', 'Contratos', 'Psicología']) assert.ok(!botones.includes(oculta))
+      // Nutrición está en el menú de los roles de Médicos, no en el del cuerpo técnico.
+      assert.equal(botones.includes('Nutrición'), rol !== 'tecnico', `${rol}: Nutrición`)
       if (rol === 'medico') continue
       // Calendario y Entrenamientos quedan juntos en el grupo Planificación, después de Partidos.
       assert.ok(botones.indexOf('Partidos') < botones.indexOf('Calendario'))
@@ -64,10 +66,11 @@ test('Accesos Calendario: Inicio, orden por rol, menú compacto y móvil, sin du
       assert.ok(!menu.classList.contains('abierto'))
 
       await render(Inicio, { perfil: { rol }, onCambiarSeccion: s => destinos.push(s) })
-      const enlace = texto => [...document.querySelectorAll('span')].find(el => el.textContent === texto)
-      await click(enlace('Consultar calendario'))
+      // Accesos rápidos de Inicio: botones con el nombre de la sección.
+      const enlace = texto => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === texto)
+      await click(enlace('Calendario'))
       assert.equal(destinos.at(-1), 'calendario')
-      await click(enlace('Consultar partidos'))
+      await click(enlace('Partidos'))
       assert.equal(destinos.at(-1), 'partidos')
     }
   } finally {
