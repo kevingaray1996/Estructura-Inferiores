@@ -601,10 +601,8 @@ export default function EvaluacionesSection({ perfil }) {
   const escudo = ESCUDO_URL
   const rol = (perfil && perfil.rol) || ''
 
+  // Se llama una sola vez al montar: cargando ya arranca en true y error en ''.
   async function cargar() {
-    setCargando(true)
-    setError('')
-
     const { data: ud } = await supabase.auth.getUser()
     const u = ud && ud.user
 
@@ -665,7 +663,9 @@ export default function EvaluacionesSection({ perfil }) {
   }
 
   useEffect(() => {
-    cargar()
+    let activo = true
+    Promise.resolve().then(() => activo && cargar())
+    return () => { activo = false }
   }, [])
 
   if (cargando) {

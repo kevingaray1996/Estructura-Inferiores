@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { mensajeErrorOPropio } from '../utils/mensajesError'
 
@@ -21,7 +21,10 @@ export default function usePlanillaMinutos(partidoCalendarioId, activo) {
     return () => { cancelado = true }
   }, [partidoCalendarioId, activo, recarga])
 
-  const filas = estado.id === partidoCalendarioId ? estado.filas : []
+  const filas = useMemo(
+    () => (estado.id === partidoCalendarioId ? estado.filas : []),
+    [estado.id, estado.filas, partidoCalendarioId],
+  )
   // Minutos en la planilla por jugadora (si hay más de una fila, la primera).
   const minutosPlanilla = Object.fromEntries([...filas].reverse().map((f) => [f.jugador_id, f.minutos_jugados]))
 

@@ -88,19 +88,17 @@ function InformesAutomaticosSection({ perfil }) {
   const esTecnico = perfil?.rol === 'tecnico'
   const puedeVerInformes = esCoordinacion || esTecnico
 
-  const cargarDatos = useCallback(async () => {
-    setCargando(true)
-    setError('')
-    setActualizado(false)
+  const categoriaPerfil = perfil?.categoria_id
 
+  const cargarDatos = useCallback(async () => {
     try {
       let consultaJugadoras = supabase
         .from('jugadores')
         .select('id,nombre,apellido,categoria_id,estado')
 
       // El cuerpo técnico solo consulta su propia categoría.
-      if (esTecnico && perfil?.categoria_id) {
-        consultaJugadoras = consultaJugadoras.eq('categoria_id', perfil.categoria_id)
+      if (esTecnico && categoriaPerfil) {
+        consultaJugadoras = consultaJugadoras.eq('categoria_id', categoriaPerfil)
       }
 
       const { data: listaJugadoras, error: errorJugadoras } = await consultaJugadoras
@@ -146,10 +144,21 @@ function InformesAutomaticosSection({ perfil }) {
     } finally {
       setCargando(false)
     }
-  }, [esCoordinacion, esTecnico, perfil?.categoria_id])
+  }, [esCoordinacion, esTecnico, categoriaPerfil])
 
-  useEffect(() => {
+  // Botón "Actualizar datos": muestra "Actualizando…" y vuelve a traer todo.
+  function actualizar() {
+    setCargando(true)
+    setError('')
+    setActualizado(false)
     cargarDatos()
+  }
+
+  // Al abrir la sección, cargando ya arranca en true.
+  useEffect(() => {
+    let activo = true
+    Promise.resolve().then(() => activo && cargarDatos())
+    return () => { activo = false }
   }, [cargarDatos])
 
   const temporadas = useMemo(() => {
@@ -264,7 +273,7 @@ function InformesAutomaticosSection({ perfil }) {
   return (
     <div className="p-4 md:p-8 space-y-6">
       <EncabezadoSeccion eyebrow="Gestión" eyebrowResaltado="Consultas sobre los datos cargados" titulo="Infor" resaltado="mes"
-        acciones={<Boton onClick={cargarDatos} disabled={cargando} aria-busy={cargando}>{cargando ? 'Actualizando…' : 'Actualizar datos'}</Boton>} />
+        acciones={<Boton onClick={actualizar} disabled={cargando} aria-busy={cargando}>{cargando ? 'Actualizando…' : 'Actualizar datos'}</Boton>} />
 
       {error && (
         <div className="rounded-xl p-4 text-sm" style={{ ...ESTILOS.panel, color: 'var(--plantel-error-texto)' }}>

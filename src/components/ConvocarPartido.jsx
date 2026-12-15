@@ -107,10 +107,6 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
     color: P.texto,
   }
 
-  useEffect(() => {
-    cargarDatos()
-  }, [partidoId, categoriaId])
-
   async function cargarDatos() {
     const { data: partidoData } = await supabase
       .from('partidos')
@@ -217,6 +213,12 @@ function ConvocarPartido({ partidoId, categoriaId, onVolver, onIrAFisico, puedeA
     })
     setDatosFisicos(mapaFisicos)
   }
+
+  useEffect(() => {
+    let activo = true
+    Promise.resolve().then(() => activo && cargarDatos())
+    return () => { activo = false }
+  }, [partidoId, categoriaId])
 
   function toggleConvocado(jugadorId, bloqueado) {
     if (bloqueado) return

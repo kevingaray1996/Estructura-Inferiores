@@ -83,18 +83,16 @@ function obtenerDato(jugadora, estadisticas, campo) {
 }
 
 function FotoJugadora({ jugadora, className = '' }) {
-  const [errorFoto, setErrorFoto] = useState(false)
-
-  useEffect(() => {
-    setErrorFoto(false)
-  }, [jugadora?.foto_url])
+  // Se guarda cuál foto falló: si cambia la URL, se reintenta sola.
+  const [fotoFallida, setFotoFallida] = useState(null)
+  const errorFoto = fotoFallida === jugadora.foto_url
 
   if (jugadora.foto_url && !errorFoto) {
     return (
       <img
         src={jugadora.foto_url}
         alt={`${jugadora.nombre} ${jugadora.apellido}`}
-        onError={() => setErrorFoto(true)}
+        onError={() => setFotoFallida(jugadora.foto_url)}
         className={`object-cover rounded-full ${className}`}
       />
     )
