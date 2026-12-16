@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient'
+import { leerBloquesConPlanificacion } from './cargaPlanificada'
 
 function fechaISO(date) {
   const anio = date.getFullYear()
@@ -254,9 +255,12 @@ export async function calcularCargaJugador(jugadorId, categoriaId) {
         .lte('fecha', hoyISO),
     ])
 
+  // Los días sin carga cargada a mano usan los minutos de la sesión planificada.
+  const bloquesConPlan = await leerBloquesConPlanificacion(supabase, categoriaId, desde28ISO, hoyISO, bloquesRango, leerTodasLasFilas)
+
   return cargaDesdeFilas({
     posicion: jugador?.posicion,
-    bloques: bloquesRango,
+    bloques: bloquesConPlan,
     asistencias,
     statsPartidos,
     rpe: rpeData,
@@ -382,12 +386,15 @@ export async function calcularSemaforoGrupo(jugadoras, categoriaId) {
   const rpePor = agruparPorJugadora(rpe.data)
   const cmjPor = agruparPorJugadora(cmj.data)
 
+  // Los días sin carga cargada a mano usan los minutos de la sesión planificada (una sola lectura para toda la categoría).
+  const bloquesConPlan = await leerBloquesConPlanificacion(supabase, categoriaId, desde28ISO, hoyISO, bloques.data, leerTodasLasFilas)
+
   const resultados = {}
   for (const id of ids) {
     const wellness = wellnessDesdeFilas(bienestarPor.get(id), hoyISO)
     const carga = cargaDesdeFilas({
       posicion: posicionPorId.get(id),
-      bloques: bloques.data,
+      bloques: bloquesConPlan,
       asistencias: asistenciasPor.get(id),
       statsPartidos: statsPor.get(id),
       rpe: rpePor.get(id),

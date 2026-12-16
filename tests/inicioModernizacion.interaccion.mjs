@@ -91,7 +91,9 @@ test('Inicio: datos deportivos intactos, avisos, agenda por rol, DataFem sin rec
       const inicioConsultas = consultas.length
       await render(Inicio, { perfil: { id: rol, rol, categoria_id: rol === 'preparador_fisico' ? null : 'cat' }, onCambiarSeccion: s => destinos.push(s) })
       const agenda = consultas.slice(inicioConsultas).filter(q => q.tabla === 'planificacion_sesiones')
-      assert.equal(agenda.length, rol === 'tecnico' ? 1 : 0)
+      // Técnico: la agenda (1) + el semáforo de las alertas, que ahora también mira la planificación como respaldo de la carga (1).
+      // Preparador físico: sin agenda, solo el semáforo (1). Médico: ninguna.
+      assert.equal(agenda.length, rol === 'tecnico' ? 2 : rol === 'preparador_fisico' ? 1 : 0)
       assert.equal(document.querySelectorAll('.dp-franja-item').length, 4)
       if (rol === 'medico') {
         assert.equal(document.querySelectorAll('.inicio-seguimiento-fila').length, 0)
@@ -127,7 +129,9 @@ test('Inicio: datos deportivos intactos, avisos, agenda por rol, DataFem sin rec
     assert.match(document.body.textContent, /Enero 2027/)
     assert.equal(document.querySelector('[aria-pressed="true"]').getAttribute('aria-label'), 'domingo, 10 de enero')
     await click(botones('Hoy')[0]); assert.doesNotMatch(document.querySelector('[aria-pressed="true"]').getAttribute('aria-label'), /10 de enero/)
-    assert.ok(consultas.filter(q => q.tabla === 'planificacion_sesiones').every(q => !/bloques|notas|observaciones|pizarra/.test(q.campos)))
+    // La agenda nunca pide el contenido de la planificación. La única excepción es la lectura del semáforo (solo suma minutos en memoria).
+    const lecturaSemaforo = q => /^id, ?fecha, ?tipo, ?bloques$/.test(q.campos)
+    assert.ok(consultas.filter(q => q.tabla === 'planificacion_sesiones' && !lecturaSemaforo(q)).every(q => !/bloques|notas|observaciones|pizarra/.test(q.campos)))
   } finally {
     await act(() => root.unmount()); await server.close(); dom.window.close()
     for (const [n, d] of anteriores) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n] }
