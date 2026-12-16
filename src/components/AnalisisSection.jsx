@@ -1,4 +1,4 @@
-import { direccionDeLaAccion, direccionDelPeriodo, referenciaNueva, referenciaVerificada, zonaTactica, zonaEvento as zonaEfectivaEvento } from '../utils/orientacionAnalisis'
+import { direccionDelPeriodo, referenciaNueva, zonaTactica, zonaEvento as zonaEfectivaEvento } from '../utils/orientacionAnalisis'
 import { ANALISIS as A, textoAnalisis } from '../appearance/analisis'
 
 
@@ -35,13 +35,11 @@ import { mensajeError, mensajeErrorOPropio } from '../utils/mensajesError'
 import useColaEtiquetado from '../hooks/useColaEtiquetado'
 import { esActualizacion } from '../utils/analisis/colaEtiquetado'
 import useAtajosAnalisis from '../hooks/useAtajosAnalisis'
-import { accionesSinTeclaPorMarcador, guardarAtajos, leerAtajos, mostrarTecla } from '../utils/analisis/atajos'
-import { AvisoAccion, AyudaAtajos, IndicadorAtajos } from './analisis/AtajosEtiquetado'
-import TramosSinAcciones from './analisis/TramosSinAcciones'
+import { accionesSinTeclaPorMarcador, guardarAtajos, leerAtajos } from '../utils/analisis/atajos'
+import { AvisoAccion } from './analisis/AtajosEtiquetado'
 import EstadoGuardado from './analisis/EstadoGuardado'
 import { atajosDeBotonera, tiposBotonera } from '../utils/analisis/botonera'
 import './analisis/panelAnalisis.css'
-import PlaylistAnalisis from './analisis/PlaylistAnalisis'
 import usePlaylistAnalisis from '../hooks/usePlaylistAnalisis'
 import { clipDe } from '../utils/analisis/playlist'
 import PartidoEventos from './analisis/PartidoEventos'
@@ -49,11 +47,9 @@ import ImportarComet from './analisis/ImportarComet'
 import InformeAnalisis from './analisis/InformeAnalisis'
 import useEventosPartido from '../hooks/useEventosPartido'
 import usePlanillaMinutos from '../hooks/usePlanillaMinutos'
-import { MARCAS, enCancha as enCanchaEn, estabaEnCancha, faltanMarcas, minutoReal, minutosDetallados, periodoPorMarcas } from '../utils/analisis/eventosPartido'
+import { MARCAS, enCancha as enCanchaEn, estabaEnCancha, minutoReal, minutosDetallados, periodoPorMarcas } from '../utils/analisis/eventosPartido'
 import { tiemposDe } from '../utils/analisis/marcador'
 import MarcadorVideo from './analisis/MarcadorVideo'
-import { BotonesGol, CartelMarcador, FilaTarjetaCambio } from './analisis/MarcadorBotonera'
-import BotoneraColectiva from './analisis/BotoneraColectiva'
 import LineaTiempo from './analisis/LineaTiempo'
 import ClipSeleccionado from './analisis/ClipSeleccionado'
 import FormularioScouting from './analisis/FormularioScouting'
@@ -83,9 +79,11 @@ import {
   equiposDelAnalisis, esMomento, esScouting, filtrarAnalisis, guardarAtajosColectiva, leerAtajosColectiva,
   momentosDesde, separarAcciones,
 } from '../utils/analisis/colectiva'
-import { ZONAS, CRITERIO_DESPEJE, validarResultadoAccion, catalogoExplorador, SIN_ATAJOS, PESTANAS_PANEL, resultadoAlCambiarSegunCatalogo, leerUnToque, guardarUnToque } from '../utils/analisis/constantesAnalisis'
+import { validarResultadoAccion, catalogoExplorador, SIN_ATAJOS, PESTANAS_PANEL, resultadoAlCambiarSegunCatalogo, leerUnToque, guardarUnToque } from '../utils/analisis/constantesAnalisis'
 import CanchaInteractiva from './analisis/CanchaInteractiva'
-import { obtenerCoordenadas, direccionOpuesta, tieneCoordenadasExactas } from '../utils/analisis/coordenadasCancha'
+import { obtenerCoordenadas, direccionOpuesta } from '../utils/analisis/coordenadasCancha'
+import PestanaEtiquetado from './analisis/PestanaEtiquetado'
+import PestanaAcciones from './analisis/PestanaAcciones'
 
 const CATEGORIA_ID = '438874e7-e59f-460b-bec4-3c0ef5b44016'
 
@@ -2570,613 +2568,135 @@ export default function AnalisisSection({ escrituraAutorizada = true, estadoAuto
                   />
                 </div>
 
-                <div role="tabpanel" id="az-panel-etiquetado" aria-labelledby="az-pestana-etiquetado" hidden={pestanaPanel !== 'etiquetado'} className="az-panel-cuerpo">
-                  {ventanas.modo === 'botonera' && <p className="az-nota">La botonera está abierta en la otra ventana.</p>}
-                  <ZonaVentanaAnalisis tipo="botonera" ventana={ventanas} encabezado={encabezadoVentana}>
-                  <div>
-                  <div className="mb-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="az-titulo">Etiquetado rápido</h2>
-                      <div className="az-segmento" role="group" aria-label="Tiempo que estás etiquetando"
-                        title={periodoAutomatico ? 'Automático: sale de las marcas del partido' : undefined}>
-                        {[[1, '1T'], [2, '2T']].map(([valor, texto]) => (
-                          <button key={valor} type="button" aria-pressed={periodoActual === valor} disabled={periodoAutomatico} onClick={() => setPeriodoActual(valor)}
-                            title={valor === 1 ? 'Primer tiempo' : 'Segundo tiempo'}>
-                            {texto}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {periodoAutomatico && <p className="az-nota-corta">El 1T / 2T se toma solo de las marcas del partido.</p>}
-                    <p className="mt-2 text-sm" style={{ color: A.secundario }}>
-                      {botoneraEnUso === 'colectiva'
-                        ? `Momentos que duran, desde ${equiposPartido.analizado}. La tecla abre el momento y la misma tecla o Enter lo cierra.`
-                        : unToque
-                          ? 'Tocá una acción y se guarda al instante, sin jugadora. La completás después, en la revisión.'
-                          : '1. Elegí una acción. 2. Elegí la jugadora. 3. Completá el resultado cuando revises el evento.'}
-                    </p>
-                  </div>
+                <PestanaEtiquetado
+                  TiempoVideo={TiempoVideo}
+                  abrirMarcador={abrirMarcador}
+                  accesoEditor={accesoEditor}
+                  accionDeshacible={accionDeshacible}
+                  atajos={atajos}
+                  atajosBotonera={atajosBotonera}
+                  atajosBotoneraColectiva={atajosBotoneraColectiva}
+                  ayudaAtajos={ayudaAtajos}
+                  bloqueoEscritura={bloqueoEscritura}
+                  botonera={botonera}
+                  botoneraColectiva={botoneraColectiva}
+                  botoneraEnUso={botoneraEnUso}
+                  busquedaJugadora={busquedaJugadora}
+                  cambiarAtajos={cambiarAtajos}
+                  cambiarAtajosColectiva={cambiarAtajosColectiva}
+                  cambiarUnToque={cambiarUnToque}
+                  capturaBloqueada={capturaBloqueada}
+                  cartelMarcador={cartelMarcador}
+                  catalogo={catalogo}
+                  cerrarMarcador={cerrarMarcador}
+                  citaciones={citaciones}
+                  cola={cola}
+                  colaConError={colaConError}
+                  colaRechazadas={colaRechazadas}
+                  comandoPendiente={comandoPendiente}
+                  coordenadasAccion={coordenadasAccion}
+                  deshacerUltimaAccion={deshacerUltimaAccion}
+                  direccionAtaqueActual={direccionAtaqueActual}
+                  elegirModoBotonera={elegirModoBotonera}
+                  enCanchaCartel={enCanchaCartel}
+                  encabezadoVentana={encabezadoVentana}
+                  equiposPartido={equiposPartido}
+                  estadoAtajos={estadoAtajos}
+                  etiquetaTipo={etiquetaTipo}
+                  grabacionColectiva={grabacionColectiva}
+                  guardando={guardando}
+                  guardandoMarcador={guardandoMarcador}
+                  guardarEvento={guardarEvento}
+                  guardarMarcador={guardarMarcador}
+                  iluminado={iluminado}
+                  inputClass={inputClass}
+                  inputStyle={inputStyle}
+                  jugadorId={jugadorId}
+                  jugadorasVisibles={jugadorasVisibles}
+                  marcasPartido={marcasPartido}
+                  modoConsulta={modoConsulta}
+                  observaciones={observaciones}
+                  opcionesTipo={opcionesTipo}
+                  partidoActual={partidoActual}
+                  partidoId={partidoId}
+                  periodoActual={periodoActual}
+                  periodoAutomatico={periodoAutomatico}
+                  pestanaPanel={pestanaPanel}
+                  registrarAccionRapida={registrarAccionRapida}
+                  registroIncierto={registroIncierto}
+                  relojVideo={relojVideo}
+                  resultado={resultado}
+                  scouting={scouting}
+                  segundo={segundo}
+                  setAyudaAtajos={setAyudaAtajos}
+                  setBusquedaJugadora={setBusquedaJugadora}
+                  setCoordenadasAccion={setCoordenadasAccion}
+                  setEligiendoTecla={setEligiendoTecla}
+                  setJugadorId={setJugadorId}
+                  setObservaciones={setObservaciones}
+                  setPeriodoActual={setPeriodoActual}
+                  setResultado={setResultado}
+                  setSegundo={setSegundo}
+                  setSinTeclaPorMarcador={setSinTeclaPorMarcador}
+                  setTiempoAutomatico={setTiempoAutomatico}
+                  setTipo={setTipo}
+                  setZona={setZona}
+                  sinTeclaPorMarcador={sinTeclaPorMarcador}
+                  tiempoAutomatico={tiempoAutomatico}
+                  tipo={tipo}
+                  tipoRapido={tipoRapido}
+                  tocarAccion={tocarAccion}
+                  tocarColectiva={tocarColectiva}
+                  tomarTiempoActual={tomarTiempoActual}
+                  unToque={unToque}
+                  ventanas={ventanas}
+                  videoListo={videoListo}
+                  zona={zona}
+                />
 
-                  {!accesoEditor || modoConsulta ? (
-                    <p className="text-sm" style={{ color: A.secundario }}>
-                      Solo coordinación puede registrar acciones.
-                    </p>
-                  ) : (
-                    <>
-                      <div className="az-segmento col-selector" role="group" aria-label="Botonera">
-                        <button type="button" aria-pressed={botoneraEnUso === 'colectiva'} onClick={() => elegirModoBotonera('colectiva')}>Colectiva</button>
-                        <button type="button" aria-pressed={botoneraEnUso === 'individual'} disabled={scouting}
-                          title={scouting ? 'En scouting, por ahora, solo la botonera colectiva' : undefined}
-                          onClick={() => { grabacionColectiva.cerrarTodas(); elegirModoBotonera('individual') }}>Individual</button>
-                      </div>
-                      {botoneraEnUso === 'individual' && <button
-                        type="button"
-                        role="switch"
-                        aria-checked={unToque}
-                        onClick={cambiarUnToque}
-                        className="mb-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm font-bold"
-                        style={{
-                          backgroundColor: unToque ? A.seleccion : A.fondo,
-                          borderColor: unToque ? AMARILLO : A.borde,
-                          color: A.texto,
-                        }}
-                      >
-                        <span>Marcar sin jugadora (un toque)</span>
-                        <span
-                          className="rounded-md px-2 py-1 text-xs font-black"
-                          style={unToque
-                            ? { backgroundColor: 'var(--ui-acento)', color: 'var(--ui-texto-sobre-acento)' }
-                            : { backgroundColor: A.control, color: A.secundario }}
-                        >
-                          {unToque ? 'Activado' : 'Apagado'}
-                        </span>
-                      </button>}
-
-                      <IndicadorAtajos estado={estadoAtajos} onAyuda={() => setAyudaAtajos((abierta) => !abierta)} />
-
-                      {botoneraEnUso === 'colectiva' ? (
-                        <BotoneraColectiva
-                          tipos={botoneraColectiva}
-                          atajos={atajosBotoneraColectiva}
-                          abiertas={grabacionColectiva.abiertas.filter((g) => g.partidoId === partidoId)}
-                          reloj={relojVideo}
-                          etiquetaDe={etiquetaTipo}
-                          deshabilitado={capturaBloqueada && !grabacionColectiva.abiertas.length}
-                          iluminado={iluminado}
-                          onTocar={tocarColectiva}
-                        />
-                      ) : <>
-                      <div className="az-botonera">
-                        {botonera.map((accion) => {
-                          const activa = tipoRapido === accion.nombre
-                          const tecla = atajosBotonera[accion.nombre]
-
-                          return (
-                            <button
-                              key={accion.nombre}
-                              type="button"
-                              data-tipo-rapido={accion.nombre}
-                              title={tecla ? `${etiquetaTipo(accion.nombre)} (tecla ${mostrarTecla(tecla)})` : etiquetaTipo(accion.nombre)}
-                              aria-keyshortcuts={tecla || undefined}
-                              disabled={unToque && capturaBloqueada}
-                              onClick={() => tocarAccion(accion.nombre)}
-                              className={`az-boton-accion${iluminado?.tipo === accion.nombre ? ' et-iluminado' : ''}`}
-                              data-activa={activa ? 'si' : undefined}
-                              style={{ '--az-color-accion': accion.color }}
-                            >
-                              <span className="flex items-start justify-between gap-2">
-                                <span className="az-boton-icono" style={{ color: accion.colorTexto }}>
-                                  {accion.icono}
-                                </span>
-                                {tecla && <kbd className="et-tecla" aria-hidden="true">{mostrarTecla(tecla)}</kbd>}
-                              </span>
-                              <span className="az-boton-texto">
-                                {accion.corto}
-                              </span>
-                            </button>
-                          )
-                        })}
-                        <BotonesGol onBoton={abrirMarcador} deshabilitado={capturaBloqueada || guardandoMarcador} activo={cartelMarcador?.tipo} />
-                      </div>
-                      <FilaTarjetaCambio onBoton={abrirMarcador} deshabilitado={capturaBloqueada || guardandoMarcador} activo={cartelMarcador?.tipo} />
-
-                      {cartelMarcador && (
-                        <CartelMarcador key={`${cartelMarcador.tipo}-${cartelMarcador.segundo}`} cartel={cartelMarcador} marcas={marcasPartido}
-                          citaciones={citaciones} enCancha={enCanchaCartel} partido={partidoActual} periodo={cartelMarcador.periodo}
-                          guardando={guardandoMarcador} onGuardar={guardarMarcador} onCancelar={() => cerrarMarcador(cartelMarcador.reanudar)} />
-                      )}
-
-                      {sinTeclaPorMarcador.length > 0 && (
-                        <p className="et-alerta-cola" role="status">
-                          <span>G, Y y X ahora son del marcador (gol, tarjeta y cambio): {sinTeclaPorMarcador.map((a) => `«${etiquetaTipo(a)}»`).join(', ')} {sinTeclaPorMarcador.length === 1 ? 'quedó' : 'quedaron'} sin tecla. Ponele otra con «?».</span>
-                          <button type="button" className="et-boton" onClick={() => { guardarAtajos(atajos); setSinTeclaPorMarcador([]) }}>Entendido</button>
-                        </p>
-                      )}
-                      </>}
-
-                      {(colaConError.length > 0 || colaRechazadas.length > 0) && (
-                        <div className="et-alerta-cola" role="alert">
-                          {colaConError.length > 0 && (
-                            <span>
-                              {colaConError.length === 1 ? '1 acción sin guardar' : `${colaConError.length} acciones sin guardar`} por la conexión. Se reintenta sola; no cierres Análisis.
-                            </span>
-                          )}
-                          {colaConError.length > 0 && (
-                            <button type="button" className="et-boton" onClick={() => cola.reintentarAhora()}>Reintentar ahora</button>
-                          )}
-                          {colaRechazadas.length > 0 && (
-                            <span>
-                              {colaRechazadas.length === 1 ? '1 acción no se pudo guardar' : `${colaRechazadas.length} acciones no se pudieron guardar`}: {mensajeError(colaRechazadas[0]._error, 'guardar la acción')} Revisalas en la lista de acciones.
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {ayudaAtajos && (
-                        <AyudaAtajos
-                          tipos={(botoneraEnUso === 'colectiva' ? botoneraColectiva : botonera).map((a) => ({ codigo: a.nombre, etiqueta: a.corto }))}
-                          mapa={botoneraEnUso === 'colectiva' ? atajosBotoneraColectiva : atajosBotonera}
-                          onCambiar={botoneraEnUso === 'colectiva' ? cambiarAtajosColectiva : cambiarAtajos}
-                          onCerrar={() => setAyudaAtajos(false)}
-                          onEligiendo={setEligiendoTecla}
-                        />
-                      )}
-
-                      {accionDeshacible && (
-                        <button
-                          type="button"
-                          disabled={bloqueoEscritura || guardando}
-                          onClick={deshacerUltimaAccion}
-                          className="mt-3 min-h-11 w-full rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-40"
-                          style={{ backgroundColor: A.fondo, borderColor: A.borde, color: A.texto }}
-                        >
-                          ↶ Deshacer {etiquetaTipo(accionDeshacible.tipo)} · {formatearTiempo(accionDeshacible.segundo)}
-                        </button>
-                      )}
-
-                      {tipoRapido && !unToque && (
-                        <div
-                          className="mt-4 rounded-lg border p-3"
-                          style={{
-                            backgroundColor: A.fondo,
-                            borderColor: AMARILLO,
-                          }}
-                        >
-                          <p className="text-sm font-bold">
-                            Acción seleccionada: {etiquetaTipo(tipoRapido)}
-                          </p>
-                          <p className="mt-1 text-xs" style={{ color: A.secundario }}>
-                            Tiempo: <TiempoVideo reloj={relojVideo} /> · Elegí una
-                            convocada para guardar el evento.
-                          </p>
-
-                          <Campo label="Buscar jugadora por nombre o dorsal">
-                            <input
-                              className={`${inputClass} mt-3`}
-                              style={inputStyle}
-                              value={busquedaJugadora}
-                              onChange={(e) => setBusquedaJugadora(e.target.value)}
-                              placeholder="Nombre, apellido o dorsal..."
-                            />
-                          </Campo>
-
-                          <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
-                            <button
-                              type="button"
-                              disabled={capturaBloqueada}
-                              onClick={() => registrarAccionRapida(tipoRapido, null)}
-                              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-dashed p-2 text-left text-sm font-bold disabled:opacity-40"
-                              style={{ backgroundColor: A.fondo, borderColor: A.borde }}
-                            >
-                              Guardar sin jugadora
-                              <span className="text-xs font-normal" style={{ color: A.secundario }}>se completa después</span>
-                            </button>
-                            {jugadorasVisibles.map((c) => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                disabled={capturaBloqueada}
-                                onClick={() =>
-                                  registrarAccionRapida(tipoRapido, c.jugador_id)
-                                }
-                                className="flex w-full items-center gap-3 rounded-lg border p-2 text-left hover:border-yellow-400 disabled:opacity-40"
-                                style={{
-                                  backgroundColor: A.control,
-                                  borderColor: A.borde,
-                                }}
-                              >
-                                <span
-                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black"
-                                  style={{
-                                    backgroundColor: 'var(--ui-acento)',
-                                    color: 'var(--ui-texto-sobre-acento)',
-                                  }}
-                                >
-                                  {c.dorsal ?? '—'}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-sm font-bold">
-                                    {nombreJugadora(c.jugadora)}
-                                  </span>
-                                  <span className="text-xs" style={{ color: A.secundario }}>
-                                    {c.titular ? 'Titular' : 'Suplente'}
-                                  </span>
-                                </span>
-                                <span style={{ color: textoAnalisis(AMARILLO) }}>＋</span>
-                              </button>
-                            ))}
-
-                            {jugadorasVisibles.length === 0 && (
-                              <p className="py-3 text-sm" style={{ color: A.secundario }}>
-                                No hay convocadas que coincidan con la búsqueda.
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="my-5 border-t" style={{ borderColor: A.borde }} />
-
-                      <details>
-                        <summary className="cursor-pointer text-sm font-bold">
-                          Registro manual / acción detallada
-                        </summary>
-
-                        <form onSubmit={guardarEvento} className="mt-4 space-y-4">
-                          <Campo label="Acción">
-                            <select
-                              className={inputClass}
-                              style={inputStyle}
-                              value={tipo}
-                              onChange={(e) => {
-                                setTipo(e.target.value)
-                                setResultado((actual) => resultadoAlCambiarSegunCatalogo(catalogo, e.target.value, actual))
-                              }}
-                            >
-                              {opcionesTipo(tipo).map((t) => (
-                                <option key={t.codigo} value={t.codigo}>{t.etiqueta}</option>
-                              ))}
-                            </select>
-                          </Campo>
-
-                          <Campo label="Jugadora">
-                            <select
-                              className={inputClass}
-                              style={inputStyle}
-                              value={jugadorId}
-                              onChange={(e) => setJugadorId(e.target.value)}
-                            >
-                              <option value="">Sin jugadora asignada</option>
-                              {citaciones.map((c) => (
-                                <option key={c.id} value={c.jugador_id}>
-                                  {c.dorsal ?? '—'} · {nombreJugadora(c.jugadora)}
-                                </option>
-                              ))}
-                            </select>
-                          </Campo>
-
-                          <label className="flex items-center gap-2 text-sm" style={{ color: A.texto }}>
-                            <input type="checkbox" checked={tiempoAutomatico}
-                              onChange={(e) => setTiempoAutomatico(e.target.checked)} />
-                            Capturar automáticamente el tiempo del video al guardar
-                          </label>
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <Campo label={tiempoAutomatico ? 'Tiempo de referencia (automático al guardar)' : 'Tiempo en segundos (manual)'}>
-                              <input
-                                className={inputClass}
-                                style={inputStyle}
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={segundo}
-                                onChange={(e) => setSegundo(e.target.value)}
-                                disabled={tiempoAutomatico && videoListo}
-                                required
-                              />
-                              <p className="mt-1 text-xs" style={{ color: A.secundario }}>
-                                {formatearTiempo(segundo)}
-                              </p>
-                            </Campo>
-
-                            {opcionesResultadoCatalogo(catalogo, tipo).length > 0 && (
-                              <Campo label="Resultado">
-                                <select
-                                  className={inputClass}
-                                  style={inputStyle}
-                                  value={resultadoImplicito(tipo, catalogo) ?? resultado}
-                                  required={tipo === 'Despeje'}
-                                  onChange={(e) => setResultado(e.target.value)}
-                                >
-                                  {opcionesResultadoCatalogo(catalogo, tipo).map((r) => (
-                                    <option key={r} value={r}>{r}</option>
-                                  ))}
-                                </select>
-                                {tipo === 'Despeje' && <p className="mt-2 text-xs" style={{ color: A.secundario }}>{CRITERIO_DESPEJE}</p>}
-                              </Campo>
-                            )}
-                          </div>
-
-                          {!tiempoAutomatico && (
-                            <Boton secundario disabled={!videoListo} onClick={tomarTiempoActual}>
-                              Tomar tiempo del video
-                            </Boton>
-                          )}
-                          {tiempoAutomatico && (
-                            <p className="text-xs" style={{ color: A.secundario }}>
-                              Tiempo actual del video: <TiempoVideo reloj={relojVideo} />. Se capturará al guardar.
-                              Si necesitás corregirlo, desactivá la captura automática.
-                            </p>
-                          )}
-
-                          <Campo label="Zona de cancha">
-                            <select
-                              className={inputClass}
-                              style={inputStyle}
-                              value={coordenadasAccion ? zonaTactica(coordenadasAccion.x, coordenadasAccion.y, direccionAtaqueActual) || zona : zona}
-                              disabled={Boolean(coordenadasAccion)}
-                              onChange={(e) => setZona(e.target.value)}
-                            >
-                              {ZONAS.map((z) => (
-                                <option key={z} value={z}>{z}</option>
-                              ))}
-                            </select>
-                          </Campo>
-
-                          <div className="space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label className="text-sm font-medium" style={{ color: A.texto }}>Ubicación exacta en cancha (opcional)</label>
-                              <span className="text-xs" style={{ color: A.secundario }}>
-                                {coordenadasAccion ? `X ${coordenadasAccion.x}% · Y ${coordenadasAccion.y}%` : 'Tocá la cancha para ubicar la acción'}
-                              </span>
-                            </div>
-                            <CanchaInteractiva
-                              etiquetaTipo={etiquetaTipo}
-                              interactiva
-                              direccion={direccionAtaqueActual}
-                              coordenadas={coordenadasAccion}
-                              onSelect={(punto) => {
-                                setCoordenadasAccion(punto)
-                                setZona(zonaTactica(punto.x, punto.y, direccionAtaqueActual) || zona)
-                              }}
-                            />
-                            <div className="flex justify-between gap-2">
-                              <p className="text-xs" style={{ color: A.secundario }}>La ubicación se guarda junto con la acción.</p>
-                              {coordenadasAccion && <button type="button" className="text-xs font-bold" style={{ color: textoAnalisis(AMARILLO) }} onClick={() => setCoordenadasAccion(null)}>Quitar ubicación</button>}
-                            </div>
-                          </div>
-
-                          <Campo label="Observaciones">
-                            <textarea
-                              className={inputClass}
-                              style={inputStyle}
-                              rows={2}
-                              value={observaciones}
-                              onChange={(e) => setObservaciones(e.target.value)}
-                              placeholder="Detalle opcional..."
-                            />
-                          </Campo>
-
-                          <Boton submit disabled={bloqueoEscritura || guardando || registroIncierto || !ventanas.conectado || (tiempoAutomatico && comandoPendiente)}>
-                            {guardando ? 'Guardando...' : 'Registrar acción'}
-                          </Boton>
-                        </form>
-                      </details>
-                    </>
-                  )}
-                  </div>
-                  </ZonaVentanaAnalisis>
-                </div>
-
-                <div role="tabpanel" id="az-panel-playlist" aria-labelledby="az-pestana-playlist" hidden={pestanaPanel !== 'playlist'} className="az-panel-cuerpo">
-                  <PlaylistAnalisis
-                    pl={playlist}
-                    partido={partidoActual}
-                    total={eventosPartido.length}
-                    marcas={marcasPartido}
-                    fueraDeCancha={fueraDeCancha}
-                    faltanMarcas={eventosDelPartido.cargando || eventosDelPartido.error ? [] : faltanMarcas(marcasPartido)}
-                    onIrAPartido={() => setPestanaPanel('partido')}
-                    catalogo={catalogo}
-                    citaciones={citaciones}
-                    jugadoras={jugadoras}
-                    detalles={resumenDestinatarias.detalles}
-                    cargandoDetalles={resumenDestinatarias.cargando}
-                    errorDetalles={resumenDestinatarias.error}
-                    onReintentarDetalles={() => setRecargaDestinatarias((n) => n + 1)}
-                    puedeEditar={accesoEditor && !bloqueoEscritura}
-                    videoListo={videoListo}
-                    onEditarTodo={(ev) => {
-                      abrirEdicionEvento(ev)
-                      setTimeout(() => document.getElementById('az-edicion-evento')?.scrollIntoView({ block: 'start' }), 0)
-                    }}
-                    onEliminar={eliminarEvento}
-                    onDescartar={(id) => cola.descartar(id)}
-                    onAgregarAPlaylist={puedeEditarPlaylists ? pedirAgregarAPlaylist : null}
-                    onDibujar={puedeDibujar ? (ev) => abrirDibujo(clipDeAccion(ev)) : null}
-                    onExportar={puedeDibujar ? (ev) => { const c = clipDeAccion(ev); if (c) abrirExportar({ titulo: etiquetaDe(catalogo, c.tipo), clips: [c] }) } : null}
-                    tieneDibujos={(id) => dibujosApi.tiene(id, false)}
-                    antesDeLaLista={<>
-                {mostrarEdicionEvento && (
-                  <form
-                    id="az-edicion-evento"
-                    onSubmit={guardarEdicionEvento}
-                    className="mb-5 space-y-4 rounded-lg border p-4"
-                    style={{ backgroundColor: A.fondo, borderColor: AMARILLO }}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="font-bold">Editar acción</h3>
-                      <button
-                        type="button"
-                        onClick={() => setMostrarEdicionEvento(false)}
-                        className="text-sm"
-                        style={{ color: A.secundario }}
-                      >
-                        Cerrar ×
-                      </button>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      <Campo label="Acción">
-                        <select
-                          className={inputClass}
-                          style={inputStyle}
-                          value={edicionEvento.tipo}
-                          onChange={(e) => setEdicionEvento((a) => ({
-                            ...a,
-                            tipo: e.target.value,
-                            resultado: resultadoAlCambiarSegunCatalogo(catalogo, e.target.value, a.resultado),
-                          }))}
-                        >
-                          {opcionesTipo(edicionEvento.tipo).map((t) => (
-                            <option key={t.codigo} value={t.codigo}>{t.etiqueta}</option>
-                          ))}
-                        </select>
-                      </Campo>
-
-                      <Campo label="Jugadora">
-                        <select
-                          className={inputClass}
-                          style={inputStyle}
-                          value={edicionEvento.jugador_id}
-                          onChange={(e) => setEdicionEvento((a) => ({
-                            ...a,
-                            jugador_id: e.target.value,
-                          }))}
-                        >
-                          <option value="">Sin jugadora</option>
-                          {jugadoras.map((j) => (
-                            <option key={j.id} value={j.id}>
-                              {nombreJugadora(j)}
-                            </option>
-                          ))}
-                        </select>
-                      </Campo>
-
-                      <Campo label="Tiempo (segundos)">
-                        <input
-                          className={inputClass}
-                          style={inputStyle}
-                          type="number"
-                          min="0"
-                          step="1"
-                          required
-                          value={edicionEvento.segundo}
-                          onChange={(e) => setEdicionEvento((a) => ({
-                            ...a,
-                            segundo: e.target.value,
-                          }))}
-                        />
-                      </Campo>
-
-                      <Campo label="Tiempo del partido">
-                        <select className={inputClass} style={inputStyle} value={edicionEvento.periodo} onChange={(e) => setEdicionEvento((a) => ({ ...a, periodo: Number(e.target.value) }))}>
-                          <option value={1}>Primer tiempo</option>
-                          <option value={2}>Segundo tiempo</option>
-                        </select>
-                      </Campo>
-
-                      <Campo label="Zona">
-                        <select
-                          className={inputClass}
-                          style={inputStyle}
-                          value={zonaEfectivaEvento(edicionEvento, partidoActual) || ''}
-                          disabled={referenciaVerificada(edicionEvento) && tieneCoordenadasExactas(edicionEvento)}
-                          onChange={(e) => setEdicionEvento((a) => ({
-                            ...a,
-                            zona: e.target.value,
-                          }))}
-                        >
-                          <option value="">Pendiente de completar</option>
-                          {ZONAS.map((z) => (
-                            <option key={z} value={z}>{z}</option>
-                          ))}
-                        </select>
-                      </Campo>
-
-                      {opcionesEdicion.length > 0 && (
-                        <Campo label="Resultado">
-                          <select
-                            className={inputClass}
-                            style={inputStyle}
-                            value={resultadoImplicito(edicionEvento.tipo, catalogo) ?? edicionEvento.resultado}
-                            required={edicionEvento.tipo === 'Despeje'}
-                            onChange={(e) => setEdicionEvento((a) => ({
-                              ...a,
-                              resultado: e.target.value,
-                            }))}
-                          >
-                            {!resultadoImplicito(edicionEvento.tipo, catalogo) && <option value="" disabled={edicionEvento.tipo === 'Despeje'}>Pendiente de completar</option>}
-                            {/* Un valor cargado antes que ya no está entre las opciones se muestra, para no cambiarlo sin aviso. */}
-                            {resultadoAnteriorEdicion && <option value={resultadoAnteriorEdicion}>{resultadoAnteriorEdicion} (valor anterior)</option>}
-                            {opcionesEdicion.map((r) => (
-                              <option key={r} value={r}>{r}</option>
-                            ))}
-                          </select>
-                          {edicionEvento.tipo === 'Despeje' && <p className="mt-2 text-xs" style={{ color: A.secundario }}>{CRITERIO_DESPEJE}</p>}
-                        </Campo>
-                      )}
-
-                      <Campo label="Observaciones">
-                        <input
-                          className={inputClass}
-                          style={inputStyle}
-                          value={edicionEvento.observaciones}
-                          onChange={(e) => setEdicionEvento((a) => ({
-                            ...a,
-                            observaciones: e.target.value,
-                          }))}
-                          placeholder="Detalle..."
-                        />
-                      </Campo>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-sm font-medium" style={{ color: A.texto }}>Ubicación exacta en cancha</label>
-                        <span className="text-xs" style={{ color: A.secundario }}>
-                          {edicionEvento.coordenada_x != null && edicionEvento.coordenada_y != null
-                            ? `X ${edicionEvento.coordenada_x}% · Y ${edicionEvento.coordenada_y}%`
-                            : 'Sin ubicación exacta'}
-                        </span>
-                      </div>
-                      <CanchaInteractiva
-                        etiquetaTipo={etiquetaTipo}
-                        interactiva
-                        direccion={referenciaVerificada(edicionEvento) ? edicionEvento.direccion_captura : null}
-                        coordenadas={edicionEvento.coordenada_x != null && edicionEvento.coordenada_y != null
-                          ? { x: Number(edicionEvento.coordenada_x), y: Number(edicionEvento.coordenada_y) }
-                          : null}
-                        onSelect={(punto) => setEdicionEvento((a) => ({
-                          ...a,
-                          coordenada_x: punto.x,
-                          coordenada_y: punto.y,
-                          // Acciones viejas: con la dirección del partido en ese tiempo.
-                          zona: zonaTactica(punto.x, punto.y, direccionDeLaAccion(a, partidoActual)) || a.zona,
-                        }))}
-                      />
-                      {(edicionEvento.coordenada_x != null || edicionEvento.coordenada_y != null) && (
-                        <button type="button" className="text-xs font-bold" style={{ color: textoAnalisis(AMARILLO) }} onClick={() => setEdicionEvento((a) => ({ ...a, coordenada_x: null, coordenada_y: null }))}>Quitar ubicación exacta</button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <Boton submit disabled={bloqueoEscritura || guardando}>
-                        {guardando ? 'Guardando...' : 'Guardar cambios'}
-                      </Boton>
-                      <Boton
-                        secundario
-                        onClick={() => setMostrarEdicionEvento(false)}
-                      >
-                        Cancelar
-                      </Boton>
-                    </div>
-                  </form>
-                )}
-
-                {!scouting && <TramosSinAcciones eventos={eventosPartido} marcas={marcasPartido} puedeIr={videoListo} onIr={(segundoTramo) => { setSegundoIr(String(segundoTramo)); irAlSegundo(segundoTramo) }} />}
-                    </>}
-                  />
-                </div>
+                <PestanaAcciones
+                  abrirDibujo={abrirDibujo}
+                  abrirEdicionEvento={abrirEdicionEvento}
+                  abrirExportar={abrirExportar}
+                  accesoEditor={accesoEditor}
+                  bloqueoEscritura={bloqueoEscritura}
+                  catalogo={catalogo}
+                  citaciones={citaciones}
+                  clipDeAccion={clipDeAccion}
+                  cola={cola}
+                  dibujosApi={dibujosApi}
+                  edicionEvento={edicionEvento}
+                  eliminarEvento={eliminarEvento}
+                  etiquetaTipo={etiquetaTipo}
+                  eventosDelPartido={eventosDelPartido}
+                  eventosPartido={eventosPartido}
+                  fueraDeCancha={fueraDeCancha}
+                  guardando={guardando}
+                  guardarEdicionEvento={guardarEdicionEvento}
+                  inputClass={inputClass}
+                  inputStyle={inputStyle}
+                  irAlSegundo={irAlSegundo}
+                  jugadoras={jugadoras}
+                  marcasPartido={marcasPartido}
+                  mostrarEdicionEvento={mostrarEdicionEvento}
+                  opcionesEdicion={opcionesEdicion}
+                  opcionesTipo={opcionesTipo}
+                  partidoActual={partidoActual}
+                  pedirAgregarAPlaylist={pedirAgregarAPlaylist}
+                  pestanaPanel={pestanaPanel}
+                  playlist={playlist}
+                  puedeDibujar={puedeDibujar}
+                  puedeEditarPlaylists={puedeEditarPlaylists}
+                  resultadoAnteriorEdicion={resultadoAnteriorEdicion}
+                  resumenDestinatarias={resumenDestinatarias}
+                  scouting={scouting}
+                  setEdicionEvento={setEdicionEvento}
+                  setMostrarEdicionEvento={setMostrarEdicionEvento}
+                  setPestanaPanel={setPestanaPanel}
+                  setRecargaDestinatarias={setRecargaDestinatarias}
+                  setSegundoIr={setSegundoIr}
+                  videoListo={videoListo}
+                />
 
                 <div role="tabpanel" id="az-panel-posesion" aria-labelledby="az-pestana-posesion" hidden={pestanaPanel !== 'posesion'} className="az-panel-cuerpo">
                   <ModoPosesion reloj={relojVideo} tomarSegundo={() => (videoListo ? tiempoCaptura() : null)} linea={lineaPos}
