@@ -164,22 +164,7 @@ function CargaWellness() {
           border: `1px solid ${UI.borde}`,
         }}
       >
-        <div
-          className="absolute -right-8 -top-12 w-40 h-40 rounded-full pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(242,194,48,0.15) 0%, rgba(242,194,48,0) 70%)',
-          }}
-        />
-
         <div className="relative">
-          <p
-            className="text-[11px] font-bold tracking-[0.2em] uppercase mb-2"
-            style={{ color: textoWellness(UI.acento) }}
-          >
-            Comunicaciones · Rendimiento
-          </p>
-
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -494,6 +479,8 @@ function CargaWellness() {
                                 min="1"
                                 max="5"
                                 value={valor}
+                                placeholder="1–5"
+                                inputMode="numeric"
                                 aria-label={`${c.label}: ${j.apellido}, ${j.nombre}`}
                                 onChange={(e) =>
                                   cambiarValor(j.id, c.clave, e.target.value)
@@ -504,7 +491,7 @@ function CargaWellness() {
                                   borderColor:
                                     valor !== ''
                                       ? 'rgba(242,194,48,0.45)'
-                                      : UI.borde,
+                                      : 'color-mix(in srgb, var(--ui-texto) 30%, transparent)',
                                 }}
                               />
                             </td>

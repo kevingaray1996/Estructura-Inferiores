@@ -100,6 +100,10 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
   const [generandoPdf, setGenerandoPdf] = useState(false)
 
   const [resumenGeneral, setResumenGeneral] = useState([])
+  // Las jugadoras sin respuestas no ocupan la tabla: quedan plegadas en una línea que se despliega al tocar.
+  const [verSinRespuestas, setVerSinRespuestas] = useState(false)
+  const sinRespuestas = resumenGeneral.filter((f) => !(f.respuestas > 0 || f.nivel))
+  const filasVisibles = verSinRespuestas ? resumenGeneral : resumenGeneral.filter((f) => f.respuestas > 0 || f.nivel)
   const [cargandoGeneral, setCargandoGeneral] = useState(false)
   const [erroresLectura, setErroresLectura] = useState({})
   const [errorPdf, setErrorPdf] = useState('')
@@ -343,21 +347,8 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
             border: `1px solid ${UI.borde}`,
           }}
         >
-          <div
-            className="absolute -right-8 -top-12 w-48 h-48 rounded-full pointer-events-none"
-            style={{
-              background: 'radial-gradient(circle, rgba(242,194,48,0.15) 0%, rgba(242,194,48,0) 70%)',
-            }}
-          />
-
           <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <p
-                className="text-[11px] font-bold tracking-[0.2em] uppercase mb-2"
-                style={{ color: textoWellness(UI.acento) }}
-              >
-                Comunicaciones · Rendimiento
-              </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 Bienestar
               </h2>
@@ -420,6 +411,21 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
               </span>
               <span className="ml-1">jugadoras disponibles</span>
             </div>
+
+            {categoriaId && (
+              <button
+                onClick={handleDescargarPdf}
+                disabled={generandoPdf || !!errorLectura || cargando || cargandoGeneral}
+                className="px-5 py-3 rounded-xl text-sm font-semibold transition-all hover:opacity-85 disabled:opacity-50 whitespace-nowrap"
+                style={{
+                  backgroundColor: UI.fondo,
+                  border: `1px solid ${UI.borde}`,
+                  color: UI.texto,
+                }}
+              >
+                {generandoPdf ? 'Generando PDF…' : '↓ Descargar PDF'}
+              </button>
+            )}
           </div>
 
           {!categoriaId && !errorLectura && (
@@ -428,7 +434,7 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
             </p>
           )}
 
-          {categoriaId && (
+          {categoriaId && jugadorId && (
             <div className="flex flex-col sm:flex-row gap-3 mt-4 pt-4" style={{ borderTop: `1px solid ${UI.borde}` }}>
               {jugadorId && (
                 <div className="flex flex-1 gap-2">
@@ -459,19 +465,6 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
                   })}
                 </div>
               )}
-
-              <button
-                onClick={handleDescargarPdf}
-                disabled={generandoPdf || !!errorLectura || cargando || cargandoGeneral}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-85 disabled:opacity-50"
-                style={{
-                  backgroundColor: UI.fondo,
-                  border: `1px solid ${UI.borde}`,
-                  color: UI.texto,
-                }}
-              >
-                {generandoPdf ? 'Generando PDF…' : '↓ Descargar PDF'}
-              </button>
             </div>
           )}
         </div>
@@ -549,7 +542,13 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
               </div>
             )}
 
-            {!cargandoGeneral && resumenGeneral.length > 0 && (
+            {!cargandoGeneral && resumenGeneral.length > 0 && filasVisibles.length === 0 && (
+              <div className="p-6 text-center text-sm" style={{ color: UI.muted }}>
+                Ninguna jugadora respondió en los últimos 28 días.
+              </div>
+            )}
+
+            {!cargandoGeneral && filasVisibles.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm" style={{ borderCollapse: 'collapse' }}>
                   <thead>
@@ -566,7 +565,7 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
                     </tr>
                   </thead>
                   <tbody>
-                    {resumenGeneral.map((f, i) => (
+                    {filasVisibles.map((f, i) => (
                       <tr
                         key={f.jugador.id}
                         className="transition-colors"
@@ -634,6 +633,20 @@ function BienestarComparativo({ perfil, jugadorInicialId, onConsumirJugadorInici
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {!cargandoGeneral && sinRespuestas.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setVerSinRespuestas((v) => !v)}
+                aria-expanded={verSinRespuestas}
+                className="w-full p-3 text-sm font-semibold transition-colors"
+                style={{ color: UI.secundario, borderTop: `1px solid ${UI.borde}`, background: 'transparent' }}
+              >
+                {verSinRespuestas
+                  ? 'Ocultar jugadoras sin respuestas'
+                  : `${sinRespuestas.length} ${sinRespuestas.length === 1 ? 'jugadora sin respuestas' : 'jugadoras sin respuestas'} · Ver`}
+              </button>
             )}
           </div>
         )}

@@ -1,4 +1,6 @@
 .fisico-premium .fisico-contenido { max-width: 1440px; }
+/* Aire entre el título gigante y el panel de módulos (antes quedaban pegados). */
+.fisico-premium .fisico-contenido > .dp-encabezado { margin-bottom: 16px; padding-bottom: 8px; }
 .fisico-premium .fisico-herramientas button { min-height: 60px; flex-direction: row; align-items: center; justify-content: flex-start; padding: .75rem; gap: .6rem; transform: none; }
 .fisico-etiqueta { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .fisico-grupo { font-size: .65rem; font-weight: 500; line-height: 1.3; }

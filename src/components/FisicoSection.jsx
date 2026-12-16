@@ -343,9 +343,6 @@ function FisicoSection({
                 Seleccioná un módulo para continuar
               </p>
             </div>
-            <span className="hidden rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider sm:inline-flex" style={{ backgroundColor: W.amarilloSuave, color: textoWellness(W.acento) }}>
-              {tabsDisponibles.find((t) => t.key === tab)?.label || 'Físico'}
-            </span>
           </div>
 
           <div className="fisico-herramientas grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">

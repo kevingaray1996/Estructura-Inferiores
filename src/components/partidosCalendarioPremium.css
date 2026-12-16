@@ -5,7 +5,9 @@
   .partidos-exportar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:20px 0 16px; }
   .partidos-exportar .dp-eyebrow { margin:0 8px 0 0; }
   .partidos-filtros { display:flex; flex-wrap:wrap; gap:12px 24px; margin-bottom:16px; }
-  .partidos-resumen { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:20px 40px; margin:20px 0 24px; }
+  .partidos-resumen { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:20px 40px; margin:20px 0 24px; padding:16px 20px; border:1px solid var(--ui-borde); border-left:3px solid var(--ui-acento); background:var(--ui-superficie); }
+  .partidos-condicion tbody tr { transition:background-color .2s var(--curva-salida); }
+  .partidos-condicion tbody tr:hover { background:var(--ui-superficie-alternativa); }
   .partidos-condicion { border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
   .partidos-condicion caption { text-align:left; margin-bottom:8px; }
   .partidos-condicion :is(th,td) { padding:6px 12px 6px 0; text-align:right; border-bottom:1px solid var(--ui-borde); }
@@ -47,9 +49,11 @@
   .partido-confirmar div { display:flex; gap:6px; justify-content:flex-end; }
   .partido-acciones .partido-eliminar-confirmar { background:var(--ui-peligro); border-color:var(--ui-peligro); color:var(--ui-texto-sobre-acento); }
   /* Con mouse, las acciones aparecen al pasar por la tarjeta; en pantallas táctiles quedan siempre visibles. */
+  /* La tarjeta queda compacta (solo su contenido): las acciones flotan justo debajo y no ocupan lugar. */
   @media (hover:hover) and (pointer:fine) {
-    .partido-acciones { opacity:0; transform:translateY(4px); transition:opacity .3s var(--curva-salida), transform .3s var(--curva-salida); }
-    .partido-premium:is(:hover,:focus-within) .partido-acciones { opacity:1; transform:none; }
+    .partido-acciones { position:absolute; top:calc(100% - 1px); left:-1px; right:-1px; z-index:5; padding:10px; border:1px solid var(--ui-borde); background:var(--ui-superficie); box-shadow:0 10px 30px #0004; opacity:0; pointer-events:none; transform:translateY(4px); transition:opacity .3s var(--curva-salida), transform .3s var(--curva-salida); }
+    .partido-premium:is(:hover,:focus-within) { z-index:6; }
+    .partido-premium:is(:hover,:focus-within) .partido-acciones { opacity:1; pointer-events:auto; transform:none; }
   }
   .pc-premium :is(button,a,select,[role=button]):focus-visible { outline:3px solid var(--ui-foco); outline-offset:3px; }
   .calendario-distribucion { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
