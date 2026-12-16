@@ -13,6 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - No tocar la base de datos. Los cambios de base van en SQL de **un único bloque `DO`** (el editor de Supabase
   ignora `BEGIN`/`COMMIT`; no usar tablas temporales), con respaldo en `seguridad_privado`, verificación y script
   de reversión. Los corre el usuario en Supabase.
+- Después de cada cambio de código, antes de commitear o subir: correr `npm run build`, `npm run lint` y los tests del área tocada (no todos), y contar el resultado. Lo visual lo revisa el usuario en la app.
 - Nunca escribir secretos en el chat, en el código ni en commits. Los secretos se cargan a mano en Supabase o Vercel.
 - `INFORME.md` y `supabase/auditoria-seguridad/` nunca van a GitHub (están en `.gitignore`; no forzarlos).
 - Nunca abrir PR ni hacer push al repo `gastonpaolorossi-eng` (es el remoto `upstream`). Solo `origin`.
