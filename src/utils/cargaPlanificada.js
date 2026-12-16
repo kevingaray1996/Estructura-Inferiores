@@ -17,6 +17,12 @@ export function minutosDeSesion(sesion) {
   }, 0)
 }
 
+// Aviso para Planificación: una sesión de entrenamiento sin minutos no suma carga al semáforo.
+export const AVISO_SIN_MINUTOS = 'Esta sesión no suma minutos al semáforo: cargá la duración de los bloques.'
+export function avisoSinMinutos(sesion) {
+  return sesion?.tipo === 'entrenamiento' && minutosDeSesion(sesion) === 0 ? AVISO_SIN_MINUTOS : null
+}
+
 // Bloques «virtuales» con el mismo formato que entrenamiento_bloques, solo para las fechas sin carga real.
 // Cuentan las sesiones de entrenamiento (borrador o publicadas) con minutos; aplican a todas las posiciones.
 export function bloquesDesdePlanificacion(sesiones, bloquesReales) {

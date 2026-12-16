@@ -110,3 +110,10 @@ test('de punta a punta: un día solo planificado (95 min, presente, RPE 5) suma 
     assert.equal(conReal.cargaAguda, 60 * 5, 'con carga real ese día se usa la real, no la planificada')
   } finally { await server.close() }
 })
+
+test('avisoSinMinutos: avisa solo en entrenamientos sin minutos', async () => {
+  const { avisoSinMinutos, AVISO_SIN_MINUTOS } = await import('../src/utils/cargaPlanificada.js')
+  assert.equal(avisoSinMinutos({ tipo: 'entrenamiento', bloques: [] }), AVISO_SIN_MINUTOS)
+  assert.equal(avisoSinMinutos({ tipo: 'entrenamiento', bloques: [{ duracion: 40 }] }), null)
+  assert.equal(avisoSinMinutos({ tipo: 'partido', bloques: [] }), null)
+})

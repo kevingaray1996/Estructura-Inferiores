@@ -9,6 +9,7 @@ import './planificacion.css'
 import BibliotecaVista from './BibliotecaVista'
 import { EditorTarea, SelectorBiblioteca } from './PlanificacionEjercicios'
 import { fechaLegible } from '../utils/analisis/formato'
+import { avisoSinMinutos } from '../utils/cargaPlanificada'
 
 const fechaTexto = (f) => new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${f}T12:00:00Z`))
 const etiquetas = { objetivo: 'Objetivo', duracion: 'Duración (min)', indicaciones: 'Indicaciones', series: 'Series', repeticiones: 'Repeticiones', materiales: 'Materiales', imagen_url: 'Imagen', link_video: 'Video', pizarra: 'Pizarra animada (publicación explícita)' }
@@ -251,6 +252,7 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
         {sesiones.filter((s) => s.fecha === dia).map((s) => <button key={s.id} type="button" disabled={ocupado || cargando} className="planificacion-resumen" onClick={() => abrir(s)}>
           <strong>{s.hora?.slice(0, 5) || 'Sin horario'} · {s.tipo}</strong><span>{s.objetivo || 'Sesión sin objetivo cargado'}</span>
           <span>{s.estado === 'publicado' ? 'Publicado' : 'Borrador'} · {s.bloques.length} bloque(s)</span>
+          {avisoSinMinutos(s) && <small className="planificacion-aviso-semaforo">Sin minutos: no suma al semáforo</small>}
         </button>)}
         <button type="button" disabled={ocupado || cargando} onClick={() => abrir(nuevoEntrenamiento(dia, categoriaId))}>+ Sesión</button>
       </section>)}</div>
@@ -293,6 +295,7 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
           </select></label><p>No se modifica el registro real. La asistencia sigue consultándose por categoría y fecha.</p>
         </details>
         {bibliotecaError && <p role="alert">{bibliotecaError} <button type="button" onClick={cargarBiblioteca}>Reintentar biblioteca</button></p>}
+        {avisoSinMinutos(form) && <p className="planificacion-aviso-semaforo" role="note">{avisoSinMinutos(form)}</p>}
         {form.bloques.map((b, i) => <BloqueEditor key={b.id} bloque={b} indice={i} total={form.bloques.length} biblioteca={biblioteca} carpetas={carpetas} favoritos={favoritos} categoriaId={form.categoria_id || categoriaId}
           rol={perfil.rol} sincronizar={sincronizar} guardarEnBiblioteca={guardarEnBiblioteca}
           cambiar={(valor) => cambiar({ ...form, bloques: form.bloques.map((x, j) => i === j ? valor : x) })}
