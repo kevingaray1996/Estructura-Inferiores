@@ -60,7 +60,7 @@ const LETRA_RESULTADO = { Victoria: 'V', Empate: 'E', Derrota: 'D' }
 const NIVEL_RESULTADO = { Victoria: 'victoria', Empate: 'empate', Derrota: 'derrota' }
 
 // Cuenta regresiva solo de presentación: usa la fecha y hora ya leídas del partido (hora de Argentina).
-function ProximoPartido({ partido, cargando, onAbrir }) {
+function ProximoPartido({ partido, cargando, onAbrir, vacaciones = false }) {
   const [ahora, setAhora] = useState(() => Date.now())
   useEffect(() => {
     const intervalo = setInterval(() => setAhora(Date.now()), 60000)
@@ -68,7 +68,7 @@ function ProximoPartido({ partido, cargando, onAbrir }) {
   }, [])
 
   if (cargando) return <div className="inicio-proximo"><p className="dp-eyebrow">Próximo partido</p><p className="inicio-secundario">Consultando…</p></div>
-  if (!partido) return <div className="inicio-proximo"><p className="dp-eyebrow">Próximo partido</p><p className="inicio-secundario">Sin partidos programados.</p></div>
+  if (!partido) return <div className="inicio-proximo"><p className="dp-eyebrow">Próximo partido</p>{vacaciones && <strong className="inicio-vacaciones">Vacaciones</strong>}<p className="inicio-secundario">Sin partidos programados.</p></div>
 
   const hora = partido.hora?.slice(0, 5)
   const inicio = new Date(`${partido.fecha}T${hora || '00:00'}:00-03:00`).getTime()
@@ -415,6 +415,18 @@ function InicioSection({ perfil, onCambiarSeccion, onAbrirCalendario, onVerBiene
   const ultimosResultados = [...ultimos].reverse().map(p => ({ id: p.id, resultado: calcularResultado(p) })).filter(p => p.resultado)
   const datosNoDisponibles = cargando || errorDeportivo
 
+  // Lo que no tiene nada para mostrar no ocupa una tarjeta: pasa a la fila «Sin novedades».
+  const sinAtencion = !cargando && !errorPlantel && atencion.length === 0
+  const mostrarResultados = !esMedico && Boolean(cargando || errorDeportivo || ultimosResultados.length > 0)
+  const mostrarCumples = esMedico || cumpleanieros.length > 0
+  const sinNovedades = [
+    sinAtencion && { id: 'atencion', texto: 'Semáforo', detalle: 'nada pendiente', seccion: esMedico ? 'medicos' : 'plantel' },
+    !esMedico && !mostrarResultados && { id: 'resultados', texto: 'Resultados', detalle: 'sin cargar', seccion: 'partidos' },
+    !mostrarCumples && { id: 'cumples', texto: 'Cumpleaños', detalle: 'ninguno esta semana' },
+  ].filter(Boolean)
+  // En diciembre, enero y febrero, sin partido programado, el cuadro dice «Vacaciones».
+  const vacaciones = ['12', '01', '02'].includes(String(hoy).slice(5, 7))
+
   return (
     <div className="inicio-dashboard">
       <div className="inicio-contenido">
@@ -427,21 +439,21 @@ function InicioSection({ perfil, onCambiarSeccion, onAbrirCalendario, onVerBiene
               <h1 className="dp-titulo">Club<br /><em>Comunicaciones</em></h1>
             </div>
           </div>
-          {!esMedico && <ProximoPartido partido={proximoPartido} cargando={cargando} onAbrir={() => onCambiarSeccion('partidos')} />}
+          {!esMedico && <ProximoPartido partido={proximoPartido} cargando={cargando} vacaciones={vacaciones} onAbrir={() => onCambiarSeccion('partidos')} />}
         </header>
 
         <FranjaNumeros etiqueta="Resumen del club" items={[
-          { etiqueta: resumenTabla?.zona ? 'Posición · ' + resumenTabla.zona : 'Posición', valor: resumenTabla ? Number(resumenTabla.posicion) : null, unidad: resumenTabla ? '°' : undefined },
-          { etiqueta: 'Puntos', valor: resumenTabla ? Number(resumenTabla.puntos) : null },
-          { etiqueta: 'Partidos jugados', valor: resumenTabla?.partidos != null ? Number(resumenTabla.partidos) : datosNoDisponibles ? null : estadisticasRapidas?.pj ?? 0 },
-          { etiqueta: 'Lesionadas', valor: cargando || errorPlantel ? null : lesionados.length },
+          { etiqueta: resumenTabla?.zona ? 'Posición · ' + resumenTabla.zona : 'Posición', valor: resumenTabla ? Number(resumenTabla.posicion) : null, unidad: resumenTabla ? '°' : undefined, onClick: esMedico ? undefined : () => onCambiarSeccion('partidos') },
+          { etiqueta: 'Puntos', valor: resumenTabla ? Number(resumenTabla.puntos) : null, onClick: esMedico ? undefined : () => onCambiarSeccion('partidos') },
+          { etiqueta: 'Partidos jugados', valor: resumenTabla?.partidos != null ? Number(resumenTabla.partidos) : datosNoDisponibles ? null : estadisticasRapidas?.pj ?? 0, onClick: esMedico ? undefined : () => onCambiarSeccion('partidos') },
+          { etiqueta: 'Lesionadas', valor: cargando || errorPlantel ? null : lesionados.length, onClick: () => onCambiarSeccion(esMedico ? 'medicos' : 'plantel') },
         ]} />
         {errorDeportivo && <p role="alert">{errorDeportivo}</p>}
 
-        <div className="inicio-tres">
+        <div className="inicio-tres" data-tarjetas={1 + (sinAtencion ? 0 : 1) + (mostrarResultados || mostrarCumples ? 1 : 0)}>
           <WellnessInicio key={'wellness-' + [perfil.id, perfil.rol, perfil.categoria_id].join(':')} perfil={perfil} onCambiarSeccion={onCambiarSeccion} onVerBienestar={onVerBienestar} />
 
-          <section className="inicio-bloque inicio-atencion" aria-labelledby="inicio-atencion-titulo">
+          {!sinAtencion && <section className="inicio-bloque inicio-atencion" aria-labelledby="inicio-atencion-titulo">
             <div className="inicio-titulo"><div><p className="dp-eyebrow">Semáforo · <b>{atencion.length}</b></p><h2 id="inicio-atencion-titulo">Requieren atención</h2></div></div>
             {errorPlantel && <p role="alert">{errorPlantel}</p>}
             {cargando ? <EstadoVacio cargando mensaje="Consultando el plantel…" />
@@ -454,10 +466,10 @@ function InicioSection({ perfil, onCambiarSeccion, onAbrirCalendario, onVerBiene
                     <span aria-hidden="true">→</span>
                   </button>
                 </li>)}</ul>}
-          </section>
+          </section>}
 
-          <section className="inicio-bloque inicio-ultimos" aria-labelledby="inicio-ultimos-titulo">
-            {!esMedico && <>
+          {(mostrarResultados || mostrarCumples) && <section className="inicio-bloque inicio-ultimos" aria-labelledby={mostrarResultados || esMedico ? 'inicio-ultimos-titulo' : undefined}>
+            {mostrarResultados && <>
               <div className="inicio-titulo"><div><p className="dp-eyebrow">Racha · <b>Todas las categorías</b></p><h2 id="inicio-ultimos-titulo">Últimos 5</h2></div>
                 <button type="button" onClick={() => onCambiarSeccion('partidos')}>Partidos →</button></div>
               {cargando ? <EstadoVacio cargando mensaje="Consultando resultados…" />
@@ -478,15 +490,21 @@ function InicioSection({ perfil, onCambiarSeccion, onAbrirCalendario, onVerBiene
                     </div>}
                   </>)}
             </>}
-            <div className="inicio-cumples">
+            {mostrarCumples && <div className="inicio-cumples">
               {esMedico ? <h2 id="inicio-ultimos-titulo">Cumpleaños</h2> : <p className="dp-eyebrow">Cumpleaños · <b>Esta semana</b></p>}
               {cumpleanieros.length === 0 ? <p className="inicio-vacio">Ninguno esta semana.</p>
                 : <ul>{cumpleanieros.map(j => <li key={j.id}><span className="inicio-avatar" aria-hidden="true">{iniciales(j.nombre, j.apellido)}</span>
                   <span>{j.apellido}, {j.nombre}<small>{j.categorias?.nombre || 'Sin categoría'}</small></span>
                   <b>{j.diasFaltan === 0 ? '¡Hoy!' : j.diasFaltan === 1 ? 'Mañana' : 'En ' + j.diasFaltan + ' días'}</b></li>)}</ul>}
-            </div>
-          </section>
+            </div>}
+          </section>}
         </div>
+
+        {sinNovedades.length > 0 && <ul className="inicio-sin-novedades" aria-label="Sin novedades">
+          {sinNovedades.map(n => <li key={n.id}>{n.seccion
+            ? <button type="button" onClick={() => onCambiarSeccion(n.seccion)}><b>{n.texto}</b> · {n.detalle}</button>
+            : <span><b>{n.texto}</b> · {n.detalle}</span>}</li>)}
+        </ul>}
 
         {!esMedico && <div className="inicio-agenda-fila">
           <AgendaDiariaInicio key={'agenda-' + [perfil.id, perfil.rol, perfil.categoria_id].join(':')}

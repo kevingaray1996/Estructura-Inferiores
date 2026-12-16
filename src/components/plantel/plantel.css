@@ -41,6 +41,13 @@
   .plantel-carta:is(:hover, :focus-visible) .plantel-carta-nombre { max-height: 1.6em; opacity: 1; }
   .plantel-carta:focus-visible { outline: 2px solid var(--ui-foco); outline-offset: 3px; }
 
+  /* Plantel apagado: todas en blanco y negro y oscuras; en color solo la que se mira (mouse), se toca (celular) o tiene el foco. */
+  .plantel-listado > .plantel-carta { filter: grayscale(1) brightness(.35); transition: filter .35s var(--curva-salida), transform .35s var(--curva-salida); }
+  .plantel-listado > .plantel-carta:is(:focus-visible, :active) { filter: none; }
+  @media (hover: hover) {
+    .plantel-listado > .plantel-carta:hover { filter: none; }
+  }
+
   .plantel-rendimiento { display: grid; gap: 20px; }
   .plantel-grupo-aviso { font-size: .8125rem; color: var(--ui-texto-secundario); }
   @media (max-width: 639px) {

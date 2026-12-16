@@ -21,7 +21,19 @@
   .inicio-proximo small { color:var(--foto-texto-secundario); font-size:12px; }
 
   /* Tres bloques del mismo peso. */
-  .inicio-tres { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:start; }
+  /* Las tarjetas se reparten el ancho aunque falte alguna (las vacías pasan a «Sin novedades») y tienen igual altura. */
+  .inicio-tres { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; align-items:stretch; }
+  @media(min-width:1101px) {
+    .inicio-tres[data-tarjetas='2'] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .inicio-tres[data-tarjetas='1'] { grid-template-columns:minmax(0,1fr); }
+  }
+  .inicio-vacaciones { font:italic 900 clamp(22px,2.4vw,30px)/1 var(--fuente-titulo); text-transform:uppercase; color:var(--ui-acento); }
+  .inicio-sin-novedades { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; padding:0; list-style:none; }
+  .inicio-sin-novedades::before { content:'Sin novedades'; margin-right:4px; font-size:.6875rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ui-texto-secundario); }
+  .inicio-sin-novedades > li > :is(button, span) { display:inline-flex; align-items:center; gap:4px; min-height:36px; padding:0 14px; font-size:.8125rem; color:var(--ui-texto-secundario); background:transparent; border:1px solid var(--ui-borde); border-radius:999px; }
+  .inicio-sin-novedades > li > button { cursor:pointer; transition:border-color .25s var(--curva-salida), color .25s var(--curva-salida); }
+  .inicio-sin-novedades > li > button:is(:hover, :focus-visible) { color:var(--ui-texto-acento); border-color:var(--ui-acento); }
+  .inicio-sin-novedades b { font-weight:700; color:var(--ui-texto); }
   .inicio-dashboard .inicio-bloque { border-radius:4px; }
   .inicio-titulo h2, .inicio-cumples h2 { font:italic 900 clamp(22px,2.2vw,30px)/1 var(--fuente-titulo); text-transform:uppercase; }
   .inicio-titulo .dp-eyebrow { margin-bottom:6px; }
@@ -97,6 +109,8 @@
   .inicio-antetitulo { font-family:var(--fuente-titulo); font-size:11px; font-weight:700; letter-spacing:.2em; color:var(--ui-texto-acento); margin-bottom:6px; }
   .inicio-hoy-portada .inicio-antetitulo { color:var(--ui-acento); }
   .inicio-dashboard .inicio-agenda { grid-template-columns:minmax(0,1fr); }
+  .inicio-agenda-fila .inicio-agenda-paneles { align-items:stretch; }
+  .inicio-agenda-fila .inicio-agenda-paneles.inicio-agenda-sola { grid-template-columns:minmax(0,1fr); }
   .inicio-dashboard .inicio-dia { flex-basis:92px; }
   .inicio-proximas h2 { font:italic 900 clamp(22px,2.2vw,30px)/1 var(--fuente-titulo); text-transform:uppercase; }
 

@@ -107,6 +107,13 @@
   .dp-franja-item[data-nivel='verde'] .dp-franja-valor { color: var(--ui-exito); }
   .dp-franja-item[data-nivel='amarillo'] .dp-franja-valor { color: var(--ui-alerta); }
   .dp-franja-item[data-nivel='rojo'] .dp-franja-valor { color: var(--ui-peligro); }
+  /* Número clickeable: el botón se estira sobre toda la celda (mejor para tocar con el dedo). */
+  .dp-franja-item[data-enlace] { position: relative; transition: background-color .25s var(--curva-salida); }
+  .dp-franja-enlace { all: unset; box-sizing: border-box; cursor: pointer; color: inherit; font: inherit; }
+  .dp-franja-enlace::after { content: ''; position: absolute; inset: 0; }
+  .dp-franja-item[data-enlace]:hover { background: color-mix(in srgb, var(--ui-texto) 5%, transparent); }
+  .dp-franja-item[data-enlace]:hover .dp-franja-valor { color: var(--ui-texto-acento); }
+  .dp-franja-enlace:focus-visible::after { outline: 2px solid var(--ui-foco); outline-offset: -2px; }
   .dp-franja-etiqueta { margin-top: 6px; font-size: .6875rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-texto-secundario); }
 
   /* Chips de filtro: el seleccionado, claro sobre oscuro. */

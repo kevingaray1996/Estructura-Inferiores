@@ -51,7 +51,9 @@ export default function AgendaDiariaInicio({ perfil, partidos, proximoPartido, c
   const errores = [...(vigente ? lectura.errores : []), ...(errorPartidos ? [errorPartidos] : [])]
   const cargando = !vigente || cargandoPartidos
   const partidoPosterior = proximoPartido?.fecha > manana ? proximoPartido : null
-  return <div className="inicio-agenda-paneles">
+  // Sin nada próximo no se muestra una tarjeta vacía: queda una línea dentro de «Actividad de hoy».
+  const sinProximas = !cargando && !errores.length && !proximos.length && !partidoPosterior
+  return <div className={'inicio-agenda-paneles' + (sinProximas ? ' inicio-agenda-sola' : '')}>
     <section className="inicio-bloque inicio-hoy" aria-labelledby="inicio-hoy-titulo">
       <div className="inicio-hoy-portada"><img src="/images/fotos-comunicaciones/pelotas-entrenamiento-comunicaciones.jpeg" alt="Pelotas de entrenamiento de Comunicaciones" loading="lazy" />
         <div><p className="inicio-antetitulo">AGENDA DEL CUERPO TÉCNICO</p><h2 id="inicio-hoy-titulo">Actividad de hoy</h2><p>{fechaLarga(hoy)}</p></div></div>
@@ -61,13 +63,13 @@ export default function AgendaDiariaInicio({ perfil, partidos, proximoPartido, c
       {errorPartidos && <p className="inicio-secundario">Para reintentar la lectura de partidos, volvé a abrir Inicio.</p>}
       <div className="inicio-agenda">{delDia.map(e => <Evento key={e.id} evento={e} abrirCalendario={abrirCalendario} onVerPlanificacion={puedePlanificar(perfil, e.categoriaId) ? onVerPlanificacion : undefined} />)}</div>
       {!cargando && !errores.length && !delDia.length && <p className="inicio-vacio">Sin actividades registradas para hoy.</p>}
+      {sinProximas && <p className="inicio-vacio">Sin próximas actividades registradas.</p>}
       <button type="button" className="inicio-enlace" onClick={() => abrirCalendario(hoy)}><span>Consultar calendario</span> →</button>
     </section>
-    <section className="inicio-bloque inicio-proximas" aria-labelledby="inicio-actividades">
+    {!sinProximas && <section className="inicio-bloque inicio-proximas" aria-labelledby="inicio-actividades">
       <div className="inicio-titulo"><h2 id="inicio-actividades">Próximas actividades</h2></div>
       <div className="inicio-agenda">{proximos.map(e => <Evento key={e.id} evento={e} abrirCalendario={abrirCalendario} onVerPlanificacion={puedePlanificar(perfil, e.categoriaId) ? onVerPlanificacion : undefined} />)}
         {partidoPosterior && <Evento evento={{ ...normalizarEventos({ partidos: [partidoPosterior] })[0], hora: partidoPosterior.hora?.slice(0, 5) || '', categoria: partidoPosterior.categoriasNombres?.join(', ') || partidoPosterior.categorias?.nombre }} abrirCalendario={abrirCalendario} />}</div>
-      {!cargando && !errores.length && !proximos.length && !partidoPosterior && <p className="inicio-vacio">Sin próximas actividades registradas.</p>}
-    </section>
+    </section>}
   </div>
 }
