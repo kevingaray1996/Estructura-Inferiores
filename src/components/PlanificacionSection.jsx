@@ -10,6 +10,7 @@ import BibliotecaVista from './BibliotecaVista'
 import { EditorTarea, SelectorBiblioteca } from './PlanificacionEjercicios'
 import { fechaLegible } from '../utils/analisis/formato'
 import { avisoSinMinutos } from '../utils/cargaPlanificada'
+import { cargarVacaciones, pausaDelDia, textoRango, vacacionesDelDia } from '../utils/vacaciones'
 
 const fechaTexto = (f) => new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${f}T12:00:00Z`))
 const etiquetas = { objetivo: 'Objetivo', duracion: 'Duración (min)', indicaciones: 'Indicaciones', series: 'Series', repeticiones: 'Repeticiones', materiales: 'Materiales', imagen_url: 'Imagen', link_video: 'Video', pizarra: 'Pizarra animada (publicación explícita)' }
@@ -116,6 +117,11 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
   const [destinoSemana, setDestinoSemana] = useState(() => sumarDias(lunes, 7))
   const [fechaCopia, setFechaCopia] = useState(hoy)
   const [realError, setRealError] = useState('')
+  const [pausas, setPausas] = useState([])
+  const [vacDesde, setVacDesde] = useState('')
+  const [vacHasta, setVacHasta] = useState('')
+  const [vacMotivo, setVacMotivo] = useState('Vacaciones')
+  const [vacTodoClub, setVacTodoClub] = useState(true)
   const peticion = useRef(0)
   const enCurso = useRef(false)
   const aperturaInicial = useRef(false)
@@ -188,6 +194,8 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
       } finally { if (activo) setCargando(false) }
       const { data, error: fallo } = await supabase.from('entrenamiento_bloques').select('id,fecha,descripcion').eq('categoria_id', categoriaId).gte('fecha', lunes).lte('fecha', sumarDias(lunes, 6)).order('fecha')
       if (activo && numero === peticion.current) { setReales(data || []); setRealError(fallo ? 'No se pudieron leer los entrenamientos registrados. El vínculo es opcional.' : '') }
+      const vacaciones = await cargarVacaciones(supabase, categoriaId, lunes, sumarDias(lunes, 6))
+      if (activo && numero === peticion.current) setPausas(vacaciones)
     }
     void cargar()
     return () => { activo = false }
@@ -223,6 +231,27 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
       setMensaje(estado === 'publicado' ? 'Planificación publicada. En Wellness sólo se mostrará el contenido visible.' : 'Borrador guardado. No se muestra a las jugadoras.')
     })
   }
+  // Vacaciones del club: se guardan como una pausa de Avisos de tipo «vacaciones» (solo coordinación).
+  function ponerVacaciones(evento) {
+    evento.preventDefault()
+    if (!vacDesde || !vacHasta || vacHasta < vacDesde) { setError('Revisá las fechas: «hasta» no puede ser antes que «desde».'); return }
+    void operacion(async () => {
+      const { error: fallo } = await supabase.rpc('avisos_crear_pausa', {
+        p_categoria_id: vacTodoClub ? null : categoriaId, p_desde: vacDesde, p_hasta: vacHasta, p_motivo: vacMotivo.trim() || 'Vacaciones', p_tipo: 'vacaciones',
+      })
+      if (fallo) throw fallo
+      setVacDesde(''); setVacHasta(''); setRecarga((n) => n + 1)
+      setMensaje('Vacaciones cargadas. No salen avisos y queda bloqueada la asistencia y la carga de entrenamiento en esos días.')
+    })
+  }
+  function quitarVacaciones(pausa) {
+    if (!window.confirm(`¿Quitar «${pausa.motivo || 'Vacaciones'}» (${textoRango(pausa)})? Vuelven los avisos y se habilita la asistencia esos días.`)) return
+    void operacion(async () => {
+      const { error: fallo } = await supabase.rpc('avisos_borrar_pausa', { p_id: pausa.id })
+      if (fallo) throw fallo
+      setRecarga((n) => n + 1); setMensaje('Vacaciones quitadas.')
+    })
+  }
   function recargar() {
     if (!puedeSalir()) return
     setForm(null); setSucio(false); setConflicto(false); setRecarga((n) => n + 1)
@@ -247,15 +276,34 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
     <button type="button" disabled={ocupado || !categoriaId} onClick={recargar}>Recargar semana{conflicto ? ' y descartar el editor' : ''}</button>
     {cargando && <p role="status">Cargando planificación…</p>}
     {categoriaId && autorizado && <>
-      <div className="planificacion-semana" aria-label="Calendario de lunes a domingo">{Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)).map((dia) => <section key={dia} className={`planificacion-dia ${dia === hoy ? 'planificacion-hoy' : ''}`}>
+      <div className="planificacion-semana" aria-label="Calendario de lunes a domingo">{Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)).map((dia) => {
+        const pausaDia = pausaDelDia(pausas, categoriaId, dia)
+        const deVacaciones = Boolean(vacacionesDelDia(pausas, categoriaId, dia))
+        return <section key={dia} className={`planificacion-dia ${dia === hoy ? 'planificacion-hoy' : ''} ${deVacaciones ? 'planificacion-vacaciones' : ''}`}>
         <h2>{fechaTexto(dia)}</h2>
+        {pausaDia && <p className="planificacion-etiqueta-vacaciones" role="note">{deVacaciones ? 'Vacaciones' : 'Pausa'}{pausaDia.motivo && pausaDia.motivo !== 'Vacaciones' ? ` · ${pausaDia.motivo}` : ''}</p>}
         {sesiones.filter((s) => s.fecha === dia).map((s) => <button key={s.id} type="button" disabled={ocupado || cargando} className="planificacion-resumen" onClick={() => abrir(s)}>
           <strong>{s.hora?.slice(0, 5) || 'Sin horario'} · {s.tipo}</strong><span>{s.objetivo || 'Sesión sin objetivo cargado'}</span>
           <span>{s.estado === 'publicado' ? 'Publicado' : 'Borrador'} · {s.bloques.length} bloque(s)</span>
           {avisoSinMinutos(s) && <small className="planificacion-aviso-semaforo">Sin minutos: no suma al semáforo</small>}
         </button>)}
-        <button type="button" disabled={ocupado || cargando} onClick={() => abrir(nuevoEntrenamiento(dia, categoriaId))}>+ Sesión</button>
-      </section>)}</div>
+        <button type="button" disabled={ocupado || cargando || deVacaciones} onClick={() => abrir(nuevoEntrenamiento(dia, categoriaId))}>{deVacaciones ? 'Vacaciones' : '+ Sesión'}</button>
+      </section>})}</div>
+      <details className="planificacion-tarjeta"><summary>Vacaciones y semanas de descanso</summary>
+        <p>En vacaciones no salen avisos y no se puede cargar asistencia ni entrenamiento. Siguen habilitados los datos personales, médicos y de estadística. Es la misma lista que Avisos → Pausas.</p>
+        {pausas.filter((p) => p.tipo === 'vacaciones').map((p) => <div key={p.id} className="planificacion-fila planificacion-entre">
+          <span>{p.motivo || 'Vacaciones'} · {textoRango(p)} · {p.categoria_id ? 'esta categoría' : 'todo el club'}</span>
+          {perfil.rol === 'coordinacion' && <button type="button" disabled={ocupado} onClick={() => quitarVacaciones(p)}>Quitar</button>}
+        </div>)}
+        {perfil.rol === 'coordinacion' ? <form onSubmit={ponerVacaciones}><fieldset disabled={ocupado}><div className="planificacion-rejilla">
+          <Campo titulo="Desde" tipo="date" valor={vacDesde} cambiar={setVacDesde} />
+          <Campo titulo="Hasta" tipo="date" valor={vacHasta} cambiar={setVacHasta} />
+          <Campo titulo="Motivo" valor={vacMotivo} cambiar={setVacMotivo} maxLength={80} />
+        </div>
+        <label><input type="checkbox" checked={vacTodoClub} onChange={(e) => setVacTodoClub(e.target.checked)} /> Para todo el club (si no, solo esta categoría)</label>
+        <div className="planificacion-fila"><button className="planificacion-primario" type="submit">Poner vacaciones</button></div></fieldset></form>
+          : <p>Las vacaciones las carga coordinación.</p>}
+      </details>
       <details className="planificacion-tarjeta"><summary>Duplicar esta semana</summary>
         <p>Agrega copias como borradores; no reemplaza sesiones existentes ni crea asistencia o cargas.</p>
         <fieldset disabled={ocupado || cargando}><div className="planificacion-fila">
@@ -278,8 +326,9 @@ export default function PlanificacionSection({ perfil, fechaInicial, categoriaIn
         <div className="planificacion-rejilla">
           <Campo titulo="Fecha" tipo="date" required valor={form.fecha} cambiar={(fecha) => cambiar({ ...form, fecha, entrenamiento_real_id: null })} />
           <label className="planificacion-campo"><span>Tipo de jornada</span><select value={form.tipo} onChange={(e) => cambiar({ ...form, tipo: e.target.value })}>
-            <option value="entrenamiento">Entrenamiento</option><option value="descanso">Descanso</option><option value="partido">Partido</option>
+            <option value="entrenamiento">Entrenamiento</option>{form.tipo === 'descanso' && <option value="descanso">Descanso (para vacaciones usá «Vacaciones y semanas de descanso»)</option>}<option value="partido">Partido</option>
           </select></label>
+          {vacacionesDelDia(pausas, categoriaId, form.fecha) && <p className="planificacion-aviso-semaforo" role="note">Ese día es de vacaciones: no se carga asistencia ni entrenamiento.</p>}
           <Campo titulo="Horario (opcional)" tipo="time" valor={form.hora} cambiar={(hora) => cambiar({ ...form, hora })} />
           <Campo titulo="Objetivo general" valor={form.objetivo} cambiar={(objetivo) => cambiar({ ...form, objetivo })} />
         </div>

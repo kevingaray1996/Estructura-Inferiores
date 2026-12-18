@@ -198,7 +198,7 @@ test('Coordinación: elegir jugadoras, horarios con días ISO, pausas con confir
     await a.escribir(a.campo('Motivo'), 'Año nuevo')
     await a.clic(a.boton('Crear pausa'))
     assert.deepEqual(f.llamadas.find(l => l.nombre === 'avisos_crear_pausa').args,
-      { p_categoria_id: null, p_desde: '2026-12-31', p_hasta: '2027-01-02', p_motivo: 'Año nuevo' })
+      { p_categoria_id: null, p_desde: '2026-12-31', p_hasta: '2027-01-02', p_motivo: 'Año nuevo', p_tipo: 'pausa' })
     await a.clic(a.boton('Quitar pausa'))
     assert.ok(!f.llamadas.some(l => l.nombre === 'avisos_borrar_pausa'), 'primero pide confirmar')
     assert.match(a.texto(), /Quitar la pausa «Navidad»/)

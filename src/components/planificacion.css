@@ -91,3 +91,7 @@
 .plan-aviso { margin: .6rem 0 0; padding: .55rem .7rem; border: 1px solid var(--ui-aviso); border-radius: .6rem; background: var(--ui-alerta-suave); color: var(--ui-texto); font-size: .85rem; }
 .planificacion-aviso-semaforo { margin: 0; color: var(--ui-texto-secundario); font-size: .72rem; font-style: italic; }
 p.planificacion-aviso-semaforo { margin: .4rem 0; font-size: .8rem; }
+/* Días de vacaciones: borde y etiqueta en el color de acento del club. */
+.planificacion-vacaciones { border-color: var(--ui-acento); border-style: dashed; }
+.planificacion-etiqueta-vacaciones { margin: 0; align-self: flex-start; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--ui-acento); color: var(--ui-texto-sobre-acento); }
+.planificacion-vacaciones > button:last-child { opacity: .6; }

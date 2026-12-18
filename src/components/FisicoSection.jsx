@@ -18,6 +18,7 @@ import CargaWellness from './CargaWellness'
 import AlertasDatosFisicos from './AlertasDatosFisicos'
 import CicloComparativo from './CicloComparativo'
 import { fechaCorta } from '../utils/formatoFecha'
+import { cargarVacaciones, esErrorVacaciones, MENSAJE_VACACIONES, textoRango, vacacionesDelDia } from '../utils/vacaciones'
 import EstadoVacio from './ui/EstadoVacio'
 
 function normalizarNombre(s) {
@@ -64,6 +65,19 @@ function FisicoSection({
   const [textoPegado, setTextoPegado] = useState('')
   const [resultadoPegado, setResultadoPegado] = useState(null)
   const [pendientes, setPendientes] = useState(0)
+  const [vacaciones, setVacaciones] = useState(null) // la pausa de vacaciones que cubre la fecha elegida, si hay
+  const bloqueaRPE = tipo === 'entrenamiento' && Boolean(vacaciones)
+
+  useEffect(() => {
+    let activo = true
+    async function leer() {
+      if (!categoriaId || !fecha) { setVacaciones(null); return }
+      const pausas = await cargarVacaciones(supabase, categoriaId, fecha, fecha)
+      if (activo) setVacaciones(vacacionesDelDia(pausas, categoriaId, fecha))
+    }
+    leer()
+    return () => { activo = false }
+  }, [categoriaId, fecha])
 
   const intentarSincronizar = useCallback(async () => {
     if (!navigator.onLine) return
@@ -232,6 +246,7 @@ function FisicoSection({
   }
 
   async function handleGuardar() {
+    if (bloqueaRPE) { setMensaje(MENSAJE_VACACIONES); return }
     setGuardando(true)
     setMensaje('')
 
@@ -273,10 +288,12 @@ function FisicoSection({
       }
       setGuardando(false)
       setMensaje('Listo, RPE guardado.')
-    } catch {
+    } catch (error) {
+      setGuardando(false)
+      // Rechazado por vacaciones: no es un problema de señal, así que no se deja en la cola para reintentar.
+      if (esErrorVacaciones(error)) { setMensaje(MENSAJE_VACACIONES); return }
       agregarPendiente({ tipo: 'fisico', fecha, subtipo: tipo, filas, idsSinDatos })
       setPendientes(contarPendientes('fisico'))
-      setGuardando(false)
       setMensaje('No se pudo conectar: guardado en el dispositivo. Se sincronizará solo más tarde.')
     }
   }
@@ -601,7 +618,16 @@ function FisicoSection({
                     </p>
                   )}
 
-                  {jugadores.length > 0 && (
+                  {bloqueaRPE && !cargando && (
+                    <div role="status" className="mb-4 rounded-xl p-4 text-sm" style={{ backgroundColor: W.tarjeta, color: COLORES.texto, border: '1px solid var(--wellness-acento)' }}>
+                      <p className="font-medium" style={{ color: 'var(--wellness-acento)' }}>
+                        Vacaciones{vacaciones.motivo && vacaciones.motivo !== 'Vacaciones' ? ` · ${vacaciones.motivo}` : ''} ({textoRango(vacaciones)})
+                      </p>
+                      <p className="mt-1">Este día no se carga el RPE de entrenamiento. Wellness y los datos personales, médicos y de estadística siguen habilitados.</p>
+                    </div>
+                  )}
+
+                  {jugadores.length > 0 && !bloqueaRPE && (
                     <>
                       <div className="mb-4">
                         <button

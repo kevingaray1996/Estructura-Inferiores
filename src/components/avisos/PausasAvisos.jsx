@@ -12,6 +12,7 @@ function PausasAvisos({ panel, categorias, onCambio }) {
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [motivo, setMotivo] = useState('')
+  const [tipo, setTipo] = useState('pausa')
   const [confirmando, setConfirmando] = useState(null)
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
@@ -22,10 +23,11 @@ function PausasAvisos({ panel, categorias, onCambio }) {
     evento.preventDefault()
     setError(''); setAviso('')
     if (!desde || !hasta || hasta < desde) { setError('Revisá las fechas: «hasta» no puede ser antes que «desde».'); return }
-    if (!motivo.trim()) { setError('Escribí el motivo (por ejemplo «Vacaciones»).'); return }
+    const motivoFinal = motivo.trim() || (tipo === 'vacaciones' ? 'Vacaciones' : '')
+    if (!motivoFinal) { setError('Escribí el motivo (por ejemplo «Feriado»).'); return }
     setTrabajando(true)
     const { error: fallo } = await supabase.rpc('avisos_crear_pausa', {
-      p_categoria_id: categoriaId || null, p_desde: desde, p_hasta: hasta, p_motivo: motivo.trim(),
+      p_categoria_id: categoriaId || null, p_desde: desde, p_hasta: hasta, p_motivo: motivoFinal, p_tipo: tipo,
     })
     setTrabajando(false)
     if (fallo) { setError(mensajeErrorAvisos(fallo)); return }
@@ -53,7 +55,7 @@ function PausasAvisos({ panel, categorias, onCambio }) {
           {pausas.map((p) => (
             <li key={p.id} className="av-fila">
               <div>
-                <p className="av-fila-titulo">{p.motivo || 'Pausa'}</p>
+                <p className="av-fila-titulo">{p.motivo || 'Pausa'}{p.tipo === 'vacaciones' ? ' · Vacaciones (sin asistencia ni carga)' : ''}</p>
                 <p className="av-texto">{p.categoria || 'Todas las categorías'} · {fecha(p.desde)}{p.hasta !== p.desde ? ` al ${fecha(p.hasta)}` : ''}</p>
               </div>
               {confirmando !== p.id
@@ -74,6 +76,13 @@ function PausasAvisos({ panel, categorias, onCambio }) {
 
       <form className="av-tarjeta" onSubmit={crear} noValidate aria-labelledby="av-pausa-nueva">
         <h2 id="av-pausa-nueva" className="av-titulo">Nueva pausa</h2>
+        <label className="av-campo" htmlFor="av-pausa-tipo">
+          <span>Tipo</span>
+          <select id="av-pausa-tipo" className="ui-control av-control" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="vacaciones">Vacaciones o semana de descanso (sin avisos, asistencia ni carga)</option>
+            <option value="pausa">Pausa común, como un feriado (solo frena los avisos)</option>
+          </select>
+        </label>
         <label className="av-campo" htmlFor="av-pausa-categoria">
           <span>Categoría de la pausa</span>
           <select id="av-pausa-categoria" className="ui-control av-control" value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>

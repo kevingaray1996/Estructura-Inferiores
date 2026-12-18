@@ -8,6 +8,7 @@ import { obtenerFechaHoy } from '../utils/fecha'
 import { agregarPendiente, contarPendientes, sincronizarPendientes } from '../utils/colaOffline'
 import { generarAsistenciaPDF } from '../utils/herramientasDiferidas'
 import { puedePlanificar } from '../utils/planificacion'
+import { cargarVacaciones, MENSAJE_VACACIONES, textoRango, vacacionesDelDia } from '../utils/vacaciones'
 import { leerDisponibilidades } from '../utils/disponibilidad'
 import { OTROS_ESTADOS, armarMapaInicial, contarEstados, etiquetaFila, separarPlantel } from '../utils/asistenciaLista'
 import FilaAsistencia from './asistencia/FilaAsistencia'
@@ -29,6 +30,7 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
   const [disponibilidades, setDisponibilidades] = useState({}) // jugadorId -> fila de disponibilidad para entrenar
   const [filaOtra, setFilaOtra] = useState(null) // jugadora para la que se abrió «Otra»
   const [verNoDisponibles, setVerNoDisponibles] = useState(false)
+  const [vacaciones, setVacaciones] = useState(null) // la pausa de vacaciones que cubre la fecha elegida, si hay
 
   const { activas, noDisponibles } = separarPlantel(jugadores)
   const resumenConteo = contarEstados(activas, asistencias)
@@ -70,10 +72,12 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
     async function cargar() {
       if (!categoriaId || !fecha) {
         setJugadores([])
+        setVacaciones(null)
         return
       }
       setCargando(true)
       setMensaje('')
+      setVacaciones(vacacionesDelDia(await cargarVacaciones(supabase, categoriaId, fecha, fecha), categoriaId, fecha))
 
       const { data: jugadoresData } = await supabase
         .from('jugadores')
@@ -124,6 +128,7 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
   }
 
   async function handleGuardar() {
+    if (vacaciones) { setMensaje(MENSAJE_VACACIONES); return }
     setGuardando(true)
     setMensaje('')
 
@@ -278,7 +283,16 @@ function AsistenciaSection({ perfil, fechaInicial, categoriaInicial, onVerPlanif
           </p>
         )}
 
-        {jugadores.length > 0 && (
+        {vacaciones && !cargando && (
+          <div role="status" className="mb-6 rounded-xl p-4" style={{ backgroundColor: COLORES.fondoTarjeta, border: `1px solid ${COLORES.acento}` }}>
+            <p className="font-medium" style={{ color: COLORES.acento }}>Vacaciones{vacaciones.motivo && vacaciones.motivo !== 'Vacaciones' ? ` · ${vacaciones.motivo}` : ''} ({textoRango(vacaciones)})</p>
+            <p className="text-sm mt-1" style={{ color: COLORES.textoSecundario }}>
+              Este día no se pasa lista: la asistencia está bloqueada. Los datos personales, médicos y de estadística se siguen cargando desde sus secciones.
+            </p>
+          </div>
+        )}
+
+        {jugadores.length > 0 && !vacaciones && (
           <>
             <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">

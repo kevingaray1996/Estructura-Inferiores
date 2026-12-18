@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient'
 import { obtenerFechaHoy } from '../utils/fecha'
 import { obtenerCategoriaPrimeraDivision } from '../utils/categoriaPrimera'
 import { fechaCorta } from '../utils/formatoFecha'
+import { cargarVacaciones, textoRango, vacacionesDelDia } from '../utils/vacaciones'
 
 // Alias visual: conserva la superficie alternativa original de estos formularios.
 const UI = { ...WELLNESS, tarjetaAlternativa: WELLNESS.filaAlternativa }
@@ -23,6 +24,7 @@ function CargaEntrenamiento() {
   const [aplicaTodas, setAplicaTodas] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [editandoId, setEditandoId] = useState(null)
+  const [vacaciones, setVacaciones] = useState(null) // la pausa de vacaciones que cubre la fecha elegida, si hay
 
   const [historial, setHistorial] = useState([])
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
@@ -73,10 +75,12 @@ function CargaEntrenamiento() {
     async function cargarBloques() {
       if (!categoria || !fecha) {
         setBloques([])
+        setVacaciones(null)
         return
       }
 
       setCargando(true)
+      setVacaciones(vacacionesDelDia(await cargarVacaciones(supabase, categoria.id, fecha, fecha), categoria.id, fecha))
 
       const { data } = await supabase
         .from('entrenamiento_bloques')
@@ -164,7 +168,7 @@ function CargaEntrenamiento() {
   }
 
   async function handleGuardarBloque() {
-    if (!descripcion || !duracion || !categoria || !fecha) return
+    if (!descripcion || !duracion || !categoria || !fecha || vacaciones) return
 
     setGuardando(true)
 
@@ -412,7 +416,22 @@ function CargaEntrenamiento() {
             </div>
           )}
 
-          {categoria && (
+          {categoria && vacaciones && (
+            <div
+              role="status"
+              className="rounded-xl p-4 text-sm"
+              style={{ backgroundColor: UI.tarjeta, border: `1px solid ${UI.acento}`, color: UI.texto }}
+            >
+              <p className="font-medium" style={{ color: UI.acento }}>
+                Vacaciones{vacaciones.motivo && vacaciones.motivo !== 'Vacaciones' ? ` · ${vacaciones.motivo}` : ''} ({textoRango(vacaciones)})
+              </p>
+              <p className="mt-1">
+                Este día no se carga entrenamiento. Los datos personales, médicos y de estadística se siguen cargando desde sus secciones.
+              </p>
+            </div>
+          )}
+
+          {categoria && !vacaciones && (
             <>
               {/* Formulario */}
               <div className="rounded-2xl p-4 sm:p-5 space-y-4" style={tarjetaStyle}>
