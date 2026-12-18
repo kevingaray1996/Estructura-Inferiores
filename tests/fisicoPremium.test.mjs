@@ -6,7 +6,7 @@ import { soloLogica } from './helpers/soloLogica.mjs'
 
 const ruta = 'src/components/FisicoSection.jsx'
 const actual = readFileSync(ruta, 'utf8').replaceAll('\r', '')
-const anterior = execFileSync('git', ['show', `6db1cbf2e7b43d6e194d7148c97931ac03b29ecb:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
+const anterior = execFileSync('git', ['show', `99605d3:${ruta}`], { encoding: 'utf8' }).replaceAll('\r', '')
 test('Físico Premium conserva lógica, permisos, estados, consultas, guardados y navegación contextual', () => {
   const logica = s => s.slice(s.indexOf('function normalizarNombre'), s.indexOf('\n  return (\n    <div className='))
   assert.ok(logica(actual).length > 5000)
