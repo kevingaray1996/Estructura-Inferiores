@@ -1,4 +1,5 @@
 import { fechaValida, puedePlanificar, sumarDias } from './planificacion.js'
+import { cargarVacaciones } from './vacaciones.js'
 
 // Fechas civiles: UTC sólo se usa para aritmética, nunca para convertir el horario argentino.
 export function matrizMes(fecha) {
@@ -25,8 +26,25 @@ export function cambiarMes(fecha, diferencia) {
   return dia.toISOString().slice(0, 10)
 }
 
-export function normalizarEventos({ partidos = [], videos = [], planificaciones = [] }) {
+// Las vacaciones son rangos de fechas: se muestran como un evento por cada día del rango que cae dentro de la grilla.
+export function expandirVacaciones(pausas, desde, hasta) {
+  const eventos = []
+  for (const p of Array.isArray(pausas) ? pausas : []) {
+    if (p.tipo !== 'vacaciones' || !fechaValida(p.desde) || !fechaValida(p.hasta)) continue
+    const primero = p.desde > desde ? p.desde : desde
+    const ultimo = p.hasta < hasta ? p.hasta : hasta
+    for (let dia = primero, n = 0; dia <= ultimo && n < 800; dia = sumarDias(dia, 1), n++) {
+      eventos.push({ id: `vacaciones-${p.id}-${dia}`, originalId: p.id, fecha: dia, tipo: 'vacaciones',
+        titulo: p.motivo || 'Vacaciones', detalle: `${p.desde.slice(8, 10)}/${p.desde.slice(5, 7)} al ${p.hasta.slice(8, 10)}/${p.hasta.slice(5, 7)} · sin asistencia ni carga de entrenamiento`,
+        categoria: p.categoria_id ? p.categoriaNombre : 'Todo el club', categoriaId: p.categoria_id ?? null })
+    }
+  }
+  return eventos
+}
+
+export function normalizarEventos({ partidos = [], videos = [], planificaciones = [], vacaciones = [] }) {
   return [
+    ...vacaciones,
     ...partidos.map(p => ({ id: `partido-${p.id}`, originalId: p.id, fecha: p.fecha,
       tipo: 'partido', titulo: `vs ${p.rival}`, rival: p.rival,
       detalle: [p.hora?.slice(0, 5), p.lugar].filter(Boolean).join(' · '),
@@ -73,6 +91,8 @@ export async function cargarEventosCalendario(cliente, perfil, desde, hasta) {
   // La interfaz no concede acceso: todas las lecturas siguen sujetas a RLS.
   if (puedePlanificar(perfil)) fuentes.push(['Planificación', 'planificaciones', async () =>
     ({ data: await cargarSesionesAgenda(cliente, perfil, desde, hasta) })])
+  // Vacaciones: coordinación mira todas las categorías; el resto, la suya. Si falla, el calendario sigue sin ellas.
+  fuentes.push(['Vacaciones', 'vacaciones', async () => ({ data: await cargarVacacionesAgenda(cliente, perfil, desde, hasta) })])
   const resultados = await Promise.allSettled(fuentes.map(([, , leer]) => Promise.resolve().then(leer)))
   const datos = {}, errores = []
   resultados.forEach((r, i) => {
@@ -80,5 +100,21 @@ export async function cargarEventosCalendario(cliente, perfil, desde, hasta) {
     if (r.status === 'rejected' || r.value.error) errores.push(errorFuente(nombre, r.status === 'rejected' ? r.reason : r.value.error))
     else datos[clave] = (r.value.data || []).filter(e => clave !== 'planificaciones' || puedePlanificar(perfil, e.categoria_id))
   })
-  return { eventos: normalizarEventos(datos), errores }
+  return { eventos: normalizarEventos({ ...datos, vacaciones: expandirVacaciones(datos.vacaciones, desde, hasta) }), errores }
+}
+
+// Pausas de tipo «vacaciones» que tocan el rango, sin repetir las de todo el club.
+export async function cargarVacacionesAgenda(cliente, perfil, desde, hasta) {
+  try {
+    let categorias = perfil.categoria_id ? [{ id: perfil.categoria_id }] : []
+    if (perfil.rol === 'coordinacion') {
+      const { data } = await cliente.from('categorias').select('id,nombre')
+      categorias = Array.isArray(data) ? data : []
+    }
+    const nombres = new Map(categorias.map(c => [c.id, c.nombre]))
+    const lecturas = await Promise.all(categorias.map(c => cargarVacaciones(cliente, c.id, desde, hasta)))
+    const unicas = new Map()
+    lecturas.flat().forEach(p => unicas.set(p.id, { ...p, categoriaNombre: nombres.get(p.categoria_id) }))
+    return [...unicas.values()]
+  } catch { return [] }
 }

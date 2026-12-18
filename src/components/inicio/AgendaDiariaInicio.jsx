@@ -1,12 +1,12 @@
 import { calcularCuentaRegresiva } from '../../utils/inicioAgenda'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient'
-import { cargarSesionesAgenda, normalizarEventos } from '../../utils/calendario'
+import { cargarSesionesAgenda, cargarVacacionesAgenda, expandirVacaciones, normalizarEventos } from '../../utils/calendario'
 import { fechaArgentina, sumarDias, puedePlanificar } from '../../utils/planificacion'
 import { fechaCorta, fechaLarga } from '../../utils/formatoFecha'
 import { mensajeError } from '../../utils/mensajesError'
 
-const TIPOS = { partido: 'Partido', video: 'Video de entrenamiento', planificacion: 'Planificación' }
+const TIPOS = { partido: 'Partido', video: 'Video de entrenamiento', planificacion: 'Planificación', vacaciones: 'Vacaciones' }
 function Evento({ evento, abrirCalendario, onVerPlanificacion }) {
   const abrirPlan = evento.tipo === 'planificacion' && onVerPlanificacion
   return <button type="button" className="inicio-actividad" data-evento-id={evento.id} onClick={() => abrirPlan
@@ -30,9 +30,11 @@ export default function AgendaDiariaInicio({ perfil, partidos, proximoPartido, c
         cargarSesionesAgenda(supabase, { rol, categoria_id }, hoy, manana),
         supabase.from('videos').select('id,fecha,contenido,descripcion,categoria_id,categorias(nombre)')
           .eq('tipo', 'entrenamiento').gte('fecha', hoy).lte('fecha', manana),
+        cargarVacacionesAgenda(supabase, { rol, categoria_id }, hoy, manana),
       ])
-      const errores = [], datos = { planificaciones: [], videos: [] }
-      resultados.forEach((r, i) => {
+      // Las vacaciones nunca fallan (si no se pueden leer, simplemente no se muestran).
+      const errores = [], datos = { planificaciones: [], videos: [], vacaciones: expandirVacaciones(resultados[2].status === 'fulfilled' ? resultados[2].value : [], hoy, manana) }
+      resultados.slice(0, 2).forEach((r, i) => {
         const error = r.status === 'rejected' ? r.reason : i === 1 ? r.value.error : null
         if (error) errores.push(i === 0 ? mensajeError(error, 'consultar la planificación de hoy') : ['42501', 'PGRST301', 'PGRST302'].includes(error.code) || [401, 403].includes(error.status)
           ? 'Videos: tu sesión no tiene acceso.' : 'No se pudieron consultar los videos de entrenamiento. Reintentá.')

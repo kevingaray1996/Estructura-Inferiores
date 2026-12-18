@@ -116,7 +116,8 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
   const vigente = lectura?.mes === mesActual && lectura?.rol === perfil.rol && lectura?.categoria === perfil.categoria_id
   const eventos = vigente ? lectura.eventos : []
   const errores = vigente ? lectura.errores : []
-  const eventosFiltrados = eventos.filter((e) => !categoriaFiltro || e.categoriaId === categoriaFiltro)
+  // Las vacaciones de todo el club (sin categoría) se ven con cualquier filtro.
+  const eventosFiltrados = eventos.filter((e) => !categoriaFiltro || e.categoriaId === categoriaFiltro || (e.tipo === 'vacaciones' && e.categoriaId == null))
   const eventosParaMostrar = agruparPartidosPorRival(eventosFiltrados)
 
   const eventosPorDia = eventosParaMostrar.reduce((acc, e) => {
@@ -206,7 +207,7 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
           <p>El calendario podría estar incompleto.</p>{errores.map(e => <p key={e}>{e}</p>)}
         </div>}
 
-        <div className="calendario-leyenda" aria-label="Tipos de eventos"><span>● Partido</span><span>▶ Video de entrenamiento</span><span>▦ Planificación</span></div>
+        <div className="calendario-leyenda" aria-label="Tipos de eventos"><span>● Partido</span><span>▶ Video de entrenamiento</span><span>▦ Planificación</span><span>◌ Vacaciones</span></div>
         <p className="calendario-ayuda-movil">Deslizá el calendario horizontalmente para consultar la semana. Seleccioná un día para ver su detalle completo debajo.</p>
         <div className="calendario-desplazable" role="region" aria-label="Grilla mensual desplazable" tabIndex={0}>
         <div className="calendario-grilla">
@@ -261,7 +262,7 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
                         const c =
                           e.tipo === 'partido'
                             ? { bg: COLORES.fondoPagina, color: COLORES.exito }
-                            : e.tipo === 'planificacion'
+                            : e.tipo === 'planificacion' || e.tipo === 'vacaciones'
                               ? { bg: 'var(--inicio-amarillo-suave)', color: 'var(--ui-texto-acento)' }
                               : colorParaContenido(e.titulo)
                         return (
@@ -269,9 +270,9 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
                             key={e.id}
                             className="calendario-evento"
                             style={{ backgroundColor: c.bg, color: c.color, borderLeftColor: c.color }}
-                            title={(e.tipo === 'video' ? 'Video de entrenamiento: ' : e.tipo === 'planificacion' ? 'Planificación: ' : 'Partido: ') + e.titulo}
+                            title={(e.tipo === 'video' ? 'Video de entrenamiento: ' : e.tipo === 'planificacion' ? 'Planificación: ' : e.tipo === 'vacaciones' ? 'Vacaciones: ' : 'Partido: ') + e.titulo}
                           >
-                            <span>{e.tipo === 'partido' ? 'Partido' : e.tipo === 'video' ? 'Video' : 'Planificación'}</span>
+                            <span>{e.tipo === 'partido' ? 'Partido' : e.tipo === 'video' ? 'Video' : e.tipo === 'vacaciones' ? 'Vacaciones' : 'Planificación'}</span>
                             {e.hora && `${e.hora.slice(0, 5)} `}
                             {e.titulo}
                           </div>
@@ -294,7 +295,7 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
         </section>
         <aside className="calendario-detalle" aria-label="Detalle del día seleccionado">
         <figure className="club-foto-secundaria">
-          <figcaption>Detalle del día<small>Partidos, videos y planificación</small></figcaption>
+          <figcaption>Detalle del día<small>Partidos, videos, planificación y vacaciones</small></figcaption>
           <img src="/images/fotos-comunicaciones/pelotas-entrenamiento-comunicaciones.jpeg" alt="Pelotas de entrenamiento sobre la cancha" loading="lazy" decoding="async" />
         </figure>
         {diaSeleccionado && (
@@ -336,7 +337,7 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
                         className="w-8 h-8 rounded flex items-center justify-center text-sm shrink-0"
                         style={{ backgroundColor: COLORES.fondoPagina }}
                       >
-                        {e.tipo === 'video' ? '▶' : '▦'}
+                        {e.tipo === 'video' ? '▶' : e.tipo === 'vacaciones' ? '◌' : '▦'}
                       </span>
                     )}
                     <div className="flex-1 min-w-0">
@@ -368,7 +369,7 @@ function CalendarioSection({ perfil, onVerPlanificacion, contextoInicial, onCons
                         color: e.tipo === 'partido' ? COLORES.exito : COLORES.textoSecundario,
                       }}
                     >
-                      {e.tipo === 'partido' ? 'Partido' : e.tipo === 'video' ? 'Video de entrenamiento' : 'Planificación'}
+                      {e.tipo === 'partido' ? 'Partido' : e.tipo === 'video' ? 'Video de entrenamiento' : e.tipo === 'vacaciones' ? 'Vacaciones' : 'Planificación'}
                     </span>
                   </div>
                 ))}

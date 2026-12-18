@@ -3,6 +3,8 @@
 // Asistencia y Físico no se pierdan si se cargan en una cancha sin señal.
 // Al volver la conexión, se sincroniza automáticamente con Supabase.
 
+import { esErrorVacaciones } from './vacaciones.js'
+
 const CLAVE = 'cola_offline_v1'
 
 function leerCola() {
@@ -49,40 +51,49 @@ export async function sincronizarPendientes(supabase) {
     const item = cola[i]
     try {
       let ok = true
+      // Un día de vacaciones está bloqueado en la base: ese guardado nunca va a poder entrar, así que se descarta
+      // en vez de reintentarlo para siempre.
+      let descartado = false
+      const fallo = (error) => {
+        if (!error) return
+        if (esErrorVacaciones(error)) descartado = true
+        else ok = false
+      }
 
       if (item.tipo === 'asistencia') {
         if (item.filas?.length > 0) {
           const { error } = await supabase
             .from('asistencias')
             .upsert(item.filas, { onConflict: 'fecha,jugador_id' })
-          if (error) ok = false
+          fallo(error)
         }
-        if (ok && item.idsSinMarcar?.length > 0) {
+        if (ok && !descartado && item.idsSinMarcar?.length > 0) {
           const { error } = await supabase
             .from('asistencias')
             .delete()
             .eq('fecha', item.fecha)
             .in('jugador_id', item.idsSinMarcar)
-          if (error) ok = false
+          fallo(error)
         }
       } else if (item.tipo === 'fisico') {
         if (item.filas?.length > 0) {
           const { error } = await supabase
             .from('sesiones_fisicas')
             .upsert(item.filas, { onConflict: 'fecha,jugador_id,tipo' })
-          if (error) ok = false
+          fallo(error)
         }
-        if (ok && item.idsSinDatos?.length > 0) {
+        if (ok && !descartado && item.idsSinDatos?.length > 0) {
           const { error } = await supabase
             .from('sesiones_fisicas')
             .delete()
             .eq('fecha', item.fecha)
             .eq('tipo', item.subtipo)
             .in('jugador_id', item.idsSinDatos)
-          if (error) ok = false
+          fallo(error)
         }
       }
 
+      if (descartado) continue
       if (ok) {
         sincronizados++
       } else {

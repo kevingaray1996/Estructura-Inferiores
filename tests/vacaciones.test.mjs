@@ -61,6 +61,24 @@ test('cargarVacaciones: llama a la base y, si falla, devuelve vacío', async () 
   assert.equal(llamadas.length, antes, 'sin categoría ni siquiera consulta')
 })
 
+test('cola sin conexión: lo rechazado por vacaciones se descarta; un fallo de red se conserva', async () => {
+  const guardado = {}
+  globalThis.localStorage = { getItem: (k) => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v } }
+  const { agregarPendiente, contarPendientes, sincronizarPendientes } = await import('../src/utils/colaOffline.js')
+  const filas = [{ fecha: '2027-01-10', jugador_id: 'j1', estado: 'presente' }]
+  const base = (error) => ({ from: () => ({ upsert: async () => ({ error }), delete: () => ({ eq: () => ({ in: async () => ({ error }) }) }) }) })
+  agregarPendiente({ tipo: 'asistencia', fecha: '2027-01-10', filas, idsSinMarcar: [] })
+  assert.equal(contarPendientes('asistencia'), 1)
+  assert.equal(await sincronizarPendientes(base({ code: '22023', message: 'vacaciones' })), 0)
+  assert.equal(contarPendientes('asistencia'), 0, 'se descartó')
+  agregarPendiente({ tipo: 'asistencia', fecha: '2027-01-10', filas, idsSinMarcar: [] })
+  assert.equal(await sincronizarPendientes(base({ code: '08006', message: 'network' })), 0)
+  assert.equal(contarPendientes('asistencia'), 1, 'sigue en la cola')
+  assert.equal(await sincronizarPendientes(base(null)), 1)
+  assert.equal(contarPendientes('asistencia'), 0)
+  delete globalThis.localStorage
+})
+
 test('las pantallas usan la lógica y Planificación ya no ofrece «Descanso» como opción nueva', () => {
   const leer = (r) => readFileSync(new URL('../' + r, import.meta.url), 'utf8')
   for (const r of ['src/components/AsistenciaSection.jsx', 'src/components/CargaEntrenamiento.jsx', 'src/components/FisicoSection.jsx', 'src/components/PlanificacionSection.jsx']) {
