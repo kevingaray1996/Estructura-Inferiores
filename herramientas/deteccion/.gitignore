@@ -1,0 +1,6 @@
+# Modelos, videos y resultados no van al repo
+*.onnx
+*.mp4
+*.json
+*.jpg
+__pycache__/
