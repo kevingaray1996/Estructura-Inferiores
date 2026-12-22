@@ -4,3 +4,4 @@
 *.json
 *.jpg
 __pycache__/
+!marcas/*.json

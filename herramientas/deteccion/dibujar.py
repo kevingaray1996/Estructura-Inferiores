@@ -7,7 +7,7 @@ idx = {c['i']: k for k, c in enumerate(C)}; I = [c['i'] for c in C]
 COL = {'propio': (0, 215, 255), 'rival': (180, 80, 255), 'arbitra': (230, 200, 0), 'otro': (150, 150, 150)}
 NOM = {'propio': 'COMUNICACIONES', 'rival': 'RIVAL'}
 cap = cv2.VideoCapture(video); fps = cap.get(5)
-S = 1280 / 1920
+S = 1280 / P.get('ancho', 1920)
 vw = cv2.VideoWriter(salida, cv2.VideoWriter_fourcc(*'mp4v'), fps, (1280, 720))
 i = 0
 def mezclar(a, b, f): return a + (b - a) * f
@@ -20,7 +20,7 @@ while True:
     # jugadoras (interpoladas por identidad)
     sig = {j['id']: j for j in jug[k2]}
     for j in jug[k]:
-        e = eqs[str(j['id'])]; b = np.array(j['b'], float)
+        e = j['eqf'] if j.get('eqf', 'otro') != 'otro' and j.get('fr', 0) >= .15 else eqs[str(j['id'])]; b = np.array(j['b'], float)
         if j['id'] in sig: b = mezclar(b, np.array(sig[j['id']]['b'], float), fr)
         x, y, w, h = (b * S).astype(int)
         t_ = A['ten'][k]; tiene = bool(pos[k]) and t_ is not None and t_['id'] == j['id']

@@ -1,15 +1,19 @@
 # Sigue pelota y jugadoras en el tiempo, decide la poseedora y arma pases / pérdidas.
 import sys, json, numpy as np, cv2
+# Uso: python analizar.py pasada.json analisis.json cesped.json [pelota.json]
+# Con pelota.json (salida de pelota.py, seguidor con zoom) se usa esa pelota en vez de la de la pasada.
 entrada, salida, borde_f = sys.argv[1:4]
+PELOTA_F = sys.argv[4] if len(sys.argv) > 4 else None
 BORDE = json.load(open(borde_f))
 D = json.load(open(entrada)); C = D['cuadros'] if isinstance(D, dict) else D
+ANCHO = D.get('ancho', 1920) if isinstance(D, dict) else 1920
 N = len(C)
 for _k, _c in enumerate(C): _c['k'] = _k
 dt = C[1]['t'] - C[0]['t'] if N > 1 else .2
 
 def en_cesped(c, x, y, margen=0):
     b = BORDE[c['k']]
-    return y >= b[min(len(b) - 1, max(0, int(x // 16)))] - margen
+    return y >= b[min(len(b) - 1, max(0, int(x * len(b) / ANCHO)))] - margen
 
 # ---------- jugadoras: seguimiento simple por cercanía ----------
 pistas, sig = {}, 0
@@ -74,6 +78,8 @@ pel = [None] * N; dueno = [0] * N
 for t in sorted(buenos, key=lambda t: -t['s']):
     for k, b in t['pts']:
         if pel[k] is None: pel[k] = (b['x'], b['y'], 'det'); dueno[k] = t['s']
+if PELOTA_F:
+    pel = [tuple(p) if p else None for p in json.load(open(PELOTA_F))['pel']]
 # rellenar huecos cortos (hasta 1 segundo)
 conocidos = [k for k in range(N) if pel[k]]
 for a, b in zip(conocidos, conocidos[1:]):

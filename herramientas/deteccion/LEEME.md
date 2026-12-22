@@ -7,12 +7,15 @@ conteo de pases y pérdidas. Se probó con un clip de 2:45 min, 1920x1080, cáma
 
 | Archivo | Qué hace |
 |---|---|
-| `detector.py` | Corre el modelo de detección (YOLOX, formato ONNX) sobre mosaicos de 640x480 para ver objetos chicos. |
-| `pasada.py` | Recorre el video (por defecto 5 cuadros/seg) y guarda personas (con equipo por color de camiseta) y candidatas a pelota en un JSON. |
-| `cesped.py` | Calcula el borde superior de la cancha en cada cuadro para descartar carteles, público y logos. |
-| `analizar.py` | Sigue jugadoras y pelota en el tiempo, rellena huecos cortos, decide la poseedora y arma pases / pérdidas. |
-| `dibujar.py` | Genera el video final con equipos, pelota, poseedora y contador. |
-| `hoja.py` | Hoja de recortes alrededor de la pelota para revisar a ojo un tramo. |
+| `detector.py` | Corre el modelo (YOLOX, ONNX) sobre recortes. También calcula el color del césped de cada video (natural o sintético). |
+| `pasada.py` | Recorre el video (5 cuadros/seg) y guarda personas, con equipo por color de camiseta, y candidatas a pelota. |
+| `cesped.py` | Borde superior de la cancha en cada cuadro, para descartar carteles, público y logos. |
+| `barrido.py` | Busca la pelota con zoom x2 en toda la cancha (recortes de 320x240). Clave en video de 720p, donde la pelota es muy chica. |
+| `pelota.py` | Seguidor de pelota con "lupa": la busca ampliada donde se espera que esté, según dónde estaba y hacia dónde iba. |
+| `analizar.py` | Sigue a las jugadoras, decide quién tiene la pelota y arma pases y pérdidas. |
+| `evaluar.py` | Mide la calidad contra marcas hechas a mano (`marcas/`) y contra el Excel de acciones de la app. |
+| `dibujar.py` | Video final con equipos, pelota, poseedora y contador. |
+| `hoja.py` | Hoja de recortes alrededor de la pelota para revisar un tramo a ojo. |
 
 ## Modelo
 
@@ -31,19 +34,38 @@ Herramienta aparte de la app (Python). No se publica en Vercel ni toca la base d
 pip install -r requirements.txt
 python pasada.py yolox_m.onnx partido.mp4 pasada.json 5
 python cesped.py partido.mp4 pasada.json cesped.json
-python analizar.py pasada.json analisis.json cesped.json
+python barrido.py yolox_s.onnx partido.mp4 pasada.json cesped.json barrido.json
+python pelota.py yolox_s.onnx partido.mp4 pasada.json cesped.json pelota.json barrido.json
+python analizar.py pasada.json analisis.json cesped.json pelota.json
 python dibujar.py partido.mp4 pasada.json analisis.json resultado.mp4
+# medir:
+python evaluar.py pasada.json analisis.json marcas/<archivo>.json acciones.xlsx <segundo de inicio del clip>
 ```
+
+Modelos: `yolox_m.onnx` y `yolox_s.onnx` del mismo enlace (cambiar el nombre del archivo).
+Umbrales del seguidor ajustables con variables de entorno: `UMBRAL_LUPA`, `UMBRAL_CERCA`, `PEL_MIN_NUEVA`.
 
 Colores de equipo en `pasada.py` (función `equipo`): amarillo = propio, rojo/rosa = rival, celeste = árbitra.
 Hay que ajustarlos según las camisetas de cada partido.
 
-## Resultados de la prueba (CPU de 4 núcleos, sin placa de video)
+## Resultados
 
-- Jugadoras y equipos: muy bien, casi todas detectadas y bien separadas por color.
-- Pelota: encontrada en ~50 % de los cuadros. Se pierde por el aire, en sombra, lejos o entre muchas jugadoras.
-- Pases: acierta varios, pero se escapan muchos (marcó 9 en 2:45 min).
-- Tiempo: ~1,8 s por cuadro → ~25 min para 2:45 min de video.
+Prueba 2 (Estrella del Sur, 19/04/2026, minuto 7:00 a 12:34; 720p, cancha sintética, CPU de 4 núcleos):
+
+| Versión | Pelota bien ubicada | Marcó otra cosa | Inventó pelota | Pases anotados encontrados |
+|---|---|---|---|---|
+| Inicial (solo pasada) | 7/17 (41 %) | 2 | 1/8 | 1/8 |
+| + seguidor con lupa | 8/17 (47 %) | 1 | 0/8 | 0/8 |
+| + barrido con zoom, umbrales bajos | 5/17 (29 %) | 8 | 4/8 | 4/8 |
+| + barrido con zoom, umbrales exigentes (actual) | 12/17 (71 %) | 0 | 0/8 | 4/8 |
+
+Tiempo: pasada ~21 min + barrido ~28 min + seguidor ~4 min para 5:34 min de video (sin placa de video).
+Con GPU debería andar cerca del tiempo real.
+
+Ojo: el Excel de la app no tiene todos los pases del partido (8 en 5:34 min), así que solo se mide
+cuántos de los anotados encuentra, no cuántos pases "de más" marca.
+
+Prueba 1 (1080p, césped natural): pelota en ~50 % de los cuadros con la versión inicial.
 
 ## Lo que haría falta para que sea útil
 

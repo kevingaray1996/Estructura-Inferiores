@@ -41,6 +41,22 @@ def unir(dets, dist=10):
             fin.append(d)
     return fin
 
-def tiene_cesped(tile):
+def color_cancha(video, muestras=12):
+    """Color típico del césped de este video (natural o sintético): mediana de tono y saturación
+    en la parte media-baja de la imagen, donde casi siempre hay cancha."""
+    cap = cv2.VideoCapture(video); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); hs = []
+    for i in range(muestras):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(n * (i + .5) / muestras)); ok, f = cap.read()
+        if not ok: continue
+        h, w = f.shape[:2]; hsv = cv2.cvtColor(f[int(h * .6):int(h * .9), int(w * .25):int(w * .75)], cv2.COLOR_BGR2HSV).reshape(-1, 3)
+        verde = hsv[(hsv[:, 0] > 25) & (hsv[:, 0] < 95) & (hsv[:, 1] > 30)]
+        if len(verde): hs.append(np.median(verde, 0))
+    m = np.median(hs, 0)
+    return {'h': float(m[0]), 's': float(m[1])}
+
+def mascara_cesped(hsv, cancha):
+    return (np.abs(hsv[..., 0].astype(int) - cancha['h']) <= 10) & (hsv[..., 1] > cancha['s'] * .72) & (hsv[..., 2] > 30)
+
+def tiene_cesped(tile, cancha):
     hsv = cv2.cvtColor(cv2.resize(tile, (64, 64)), cv2.COLOR_BGR2HSV)
-    return ((hsv[..., 0] > 30) & (hsv[..., 0] < 90) & (hsv[..., 1] > 60)).mean() > 0.25
+    return mascara_cesped(hsv, cancha).mean() > 0.25
