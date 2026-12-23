@@ -87,6 +87,20 @@ python camara_virtual.py partido.mp4 calib.json analisis.json virtual.mp4      #
 Prueba en Independiente vs Vélez (3 min): la pelota quedó dentro del recorte el 93 % de las veces que se vio.
 Con una toma fija en 4K va a rendir mucho más (se puede acercar más sin que se vea borroso).
 
+## Clips automáticos
+
+Propone jugadas para revisar y arma un video resumen con un cartel en cada clip: llegada al área,
+pelota quieta en zona de córner, disputa (2 o más de cada equipo cerca de la pelota), pérdida en el propio
+tercio y ataque rápido después de recuperar. Junta las jugadas que caen cerca en un mismo clip.
+
+```
+python clips.py analisis.json partido.mp4 clips.json resumen.mp4 [segundos_antes=5] [segundos_despues=4]
+```
+
+Se puede usar sobre el video original o sobre el del camarógrafo virtual (mismo largo).
+Prueba con 3 min: 8 clips en River (97 s de video) y 6 en Independiente (59 s); casi todos son jugadas reales
+cerca de las áreas, alguno sale por una pelota mal ubicada.
+
 ## Resultados
 
 Prueba 2 (Estrella del Sur, 19/04/2026, minuto 7:00 a 12:34; 720p, cancha sintética, CPU de 4 núcleos):
