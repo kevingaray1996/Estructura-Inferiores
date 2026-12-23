@@ -74,6 +74,19 @@ alcanzapelotas y la cancha de al lado. En Independiente la pelota mide 4-5 píxe
 sin detectar); en River la pelota se ve casi siempre y los pases salen a medias. La árbitra del amistoso no se pudo
 separar por color de las jugadoras de Comunicaciones.
 
+## Camarógrafo virtual (como el seguimiento de la Veo)
+
+Con la calibración y el análisis en metros, recorta la toma amplia siguiendo la jugada: mira la pelota y las
+jugadoras más cercanas, y acerca más o menos según lo juntas que estén. Se hace después del partido, así el
+movimiento sale suave. Abajo a la derecha se ve la toma original con el recuadro de lo que "filma".
+
+```
+python camara_virtual.py partido.mp4 calib.json analisis.json virtual.mp4      # 0 al final: sin la vista chica
+```
+
+Prueba en Independiente vs Vélez (3 min): la pelota quedó dentro del recorte el 93 % de las veces que se vio.
+Con una toma fija en 4K va a rendir mucho más (se puede acercar más sin que se vea borroso).
+
 ## Resultados
 
 Prueba 2 (Estrella del Sur, 19/04/2026, minuto 7:00 a 12:34; 720p, cancha sintética, CPU de 4 núcleos):
