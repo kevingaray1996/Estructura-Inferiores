@@ -1,0 +1,1 @@
+{"partido": "Comunicaciones vs River", "tapar": [[1125, 630, 130, 50]], "cancha": {"largo": 100, "ancho": 64, "ajustar": true, "buscar_medidas": true, "largo_fijo": 90, "ancho_fijo": 62}, "puntos": [{"c": [0, null], "px": [640, 276]}, {"c": [0, -9.15], "px": [655, 320]}, {"c": [0, 9.15], "px": [690, 413]}, {"c": [-9.15, 0], "px": [376, 368]}, {"c": [9.15, 0], "px": [968, 372]}]}

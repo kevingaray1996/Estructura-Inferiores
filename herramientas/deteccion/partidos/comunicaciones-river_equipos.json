@@ -1,0 +1,2 @@
+{"roles":["otro","B","A","A","B","A"],"defiende":{"A":"der","B":"izq"},
+ "equipos":{"A":{"nombre":"Comunicaciones","color":[0,215,255],"ataca":"izq"},"B":{"nombre":"River","color":[180,105,255],"ataca":"der"}}}

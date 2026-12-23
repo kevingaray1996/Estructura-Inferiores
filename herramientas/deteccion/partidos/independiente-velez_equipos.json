@@ -1,0 +1,2 @@
+{"roles":["A","B","A","otro","arbitro","A","B"],"defiende":{"A":"izq","B":"der"},
+ "equipos":{"A":{"nombre":"Independiente","color":[40,40,220],"ataca":"der"},"B":{"nombre":"Velez","color":[255,255,255],"ataca":"izq"}}}

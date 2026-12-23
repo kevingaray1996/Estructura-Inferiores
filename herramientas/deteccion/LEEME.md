@@ -48,6 +48,32 @@ Umbrales del seguidor ajustables con variables de entorno: `UMBRAL_LUPA`, `UMBRA
 Colores de equipo en `pasada.py` (función `equipo`): amarillo = propio, rojo/rosa = rival, celeste = árbitra.
 Hay que ajustarlos según las camisetas de cada partido.
 
+## Versión con cancha en metros (cámara táctica o Veo)
+
+Flujo nuevo: la imagen se traduce a metros de cancha, así solo cuenta lo que pasa dentro de las líneas
+(por los pies), y salen la mini cancha desde arriba y el mapa de calor.
+
+```
+python calibrar.py partidos/<partido>_calibracion.json partido.mp4 calib.json
+python pasada_cancha.py yolox_s.onnx partido.mp4 calib.json pasada.json
+python barrido_cancha.py yolox_s.onnx partido.mp4 calib.json pasada.json   # solo si la pelota se ve muy chica
+python equipos.py pasada.json partido.mp4 grupos.json hoja.jpg 7          # mirar la hoja y nombrar cada grupo
+python analizar_cancha.py pasada.json grupos.json partidos/<partido>_equipos.json analisis.json
+python dibujar_cancha.py partido.mp4 calib.json analisis.json resultado.mp4 calor.png
+```
+
+- **Calibración** (`*_calibracion.json`): unos puntos de la cancha marcados en el primer cuadro (metros e imagen),
+  y qué tapar (marcador de la TV, logo de Veo). El programa sigue el movimiento de cámara y se corrige solo con las
+  líneas blancas. Si no se conocen las medidas de la cancha, las estima (`buscar_medidas`) o se fijan a mano.
+- **Equipos** (`*_equipos.json`): qué es cada grupo de color de `equipos.py` (A, B, arbitro, otro), para qué lado
+  defiende cada equipo y su color de dibujo. Los arqueros se reconocen por quedarse en su área.
+
+Prueba con 3 minutos de Independiente vs Vélez (TV táctica, 720p) y Comunicaciones vs River (Veo, sigue la jugada):
+la cancha queda bien calibrada en los dos; los equipos se separan bien; quedan afuera suplentes, técnicos,
+alcanzapelotas y la cancha de al lado. En Independiente la pelota mide 4-5 píxeles y se pierde mucho (pases casi
+sin detectar); en River la pelota se ve casi siempre y los pases salen a medias. La árbitra del amistoso no se pudo
+separar por color de las jugadoras de Comunicaciones.
+
 ## Resultados
 
 Prueba 2 (Estrella del Sur, 19/04/2026, minuto 7:00 a 12:34; 720p, cancha sintética, CPU de 4 núcleos):
